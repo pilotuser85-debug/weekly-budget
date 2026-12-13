@@ -1,6 +1,6 @@
 {
  "name": "weekly-budget",
- "version": "1.4.0",
+ "version": "1.4.1",
  "description": "Weekly budgeting app",
  "main": "main.js",
  "author": "Weekly Budget",
@@ -19,10 +19,20 @@
    ],
    "signAndEditExecutable": true,
    "icon": "icon.ico"
-  }
+  },
+  "publish": [
+   {
+    "provider": "github",
+    "owner": "pilotuser85-debug",
+    "repo": "weekly-budget"
+   }
+  ]
  },
  "devDependencies": {
   "electron": "^33.0.0",
   "electron-builder": "^25.0.0"
+ },
+ "dependencies": {
+  "electron-updater": "^6.8.11"
  }
 }

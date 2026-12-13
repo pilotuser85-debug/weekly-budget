@@ -48,7 +48,18 @@ ipcMain.handle('backup:read',(e,f)=>{if(!listBk().includes(f))return null;return
 ipcMain.handle('cfg:mirror',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});if(!r.canceled&&r.filePaths[0]){const n=Object.assign(loadCfg(),{mirrorDir:r.filePaths[0]});saveCfg(n);return n}return loadCfg()});
 ipcMain.handle('pdf:save',async()=>{const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),'weekly-budget.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});if(r.canceled||!r.filePath)return null;
  const buf=await win.webContents.printToPDF({landscape:true,printBackground:true,preferCSSPageSize:true});fs.writeFileSync(r.filePath,buf);return r.filePath});
-app.whenReady().then(()=>{create();applyCfg()});
+let upd={state:'idle',msg:''};
+function initUpdater(){if(!app.isPackaged)return;try{const {autoUpdater}=require('electron-updater');autoUpdater.autoDownload=true;autoUpdater.autoInstallOnAppQuit=true;
+ autoUpdater.on('checking-for-update',()=>upd={state:'checking',msg:'Checking for updates'});
+ autoUpdater.on('update-available',i=>upd={state:'downloading',msg:'Version '+i.version+' found, downloading'});
+ autoUpdater.on('update-not-available',()=>upd={state:'none',msg:'You have the latest version ('+app.getVersion()+')'});
+ autoUpdater.on('update-downloaded',i=>upd={state:'ready',msg:'Version '+i.version+' is ready. It installs when you close the app, or restart now.'});
+ autoUpdater.on('error',e=>upd={state:'error',msg:'Update check failed: '+(e&&e.message?e.message.split('\n')[0]:'unknown error')});
+ ipcMain.handle('upd:check',async()=>{try{await autoUpdater.checkForUpdates()}catch(e){upd={state:'error',msg:'Update check failed'}}return upd});
+ ipcMain.handle('upd:install',()=>{quitting=true;autoUpdater.quitAndInstall(true,true)});
+ setTimeout(()=>autoUpdater.checkForUpdates().catch(()=>{}),8000)}catch(e){}}
+ipcMain.handle('upd:status',()=>Object.assign({version:app.getVersion(),packaged:app.isPackaged},upd));
+app.whenReady().then(()=>{create();applyCfg();initUpdater()});
 app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
 app.on('before-quit',()=>{quitting=true});
 app.on('window-all-closed',()=>app.quit());

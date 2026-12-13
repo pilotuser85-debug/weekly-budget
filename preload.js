@@ -8,5 +8,8 @@ contextBridge.exposeInMainWorld('api',{
  listBackups:()=>ipcRenderer.invoke('backup:list'),
  readBackup:f=>ipcRenderer.invoke('backup:read',f),
  pickMirror:()=>ipcRenderer.invoke('cfg:mirror'),
+ updStatus:()=>ipcRenderer.invoke('upd:status'),
+ updCheck:()=>ipcRenderer.invoke('upd:check'),
+ updInstall:()=>ipcRenderer.invoke('upd:install'),
  savePdf:()=>ipcRenderer.invoke('pdf:save')
 });

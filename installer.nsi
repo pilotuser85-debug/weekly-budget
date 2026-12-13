@@ -15,7 +15,13 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+Function .onInstSuccess
+  IfSilent 0 +2
+  Exec '"$INSTDIR\Weekly Budget.exe"'
+FunctionEnd
 Section "Install"
+  IfSilent 0 +2
+  Sleep 2000
   SetOutPath "$INSTDIR"
   File /r "dist\win-unpacked\*.*"
   File "icon.ico"
@@ -25,7 +31,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\Weekly Budget\Uninstall Weekly Budget.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\Weekly Budget.lnk" "$INSTDIR\Weekly Budget.exe" "" "$INSTDIR\icon.ico" 0
   WriteRegStr HKCU "Software\WeeklyBudget" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayVersion" "1.4.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayVersion" "1.4.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayName" "Weekly Budget"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayIcon" "$INSTDIR\icon.ico"

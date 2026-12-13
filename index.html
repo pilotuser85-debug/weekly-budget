@@ -224,6 +224,7 @@ body.hc{--cardAlpha:1;--cardColor:var(--surface);--muted:var(--text)}.hc .wk{col
    <label class="ck"><input type="checkbox" id="abOn"> Save a backup each time I close the app</label>
    <label>Folder<input id="abDir" readonly style="width:340px"></label>
    <button class="b" id="abPick">Choose folder</button><button class="b" id="abNow">Back up now</button><button class="b" id="abRestore">Restore latest backup</button>
+   <h2>Updates</h2><p class="note" id="updMsg"></p><button class="b" id="updBtn">Check for updates</button><button class="b" id="updGo" style="display:none">Restart and install</button>
    <button class="b" id="abList">Choose a backup to restore</button>
    <label>Second copy folder (optional, such as a cloud or USB drive)<input id="abMirror" readonly style="width:340px"></label><button class="b" id="abMirrorPick">Choose second folder</button>
    <label class="ck"><input type="checkbox" id="abTray"> Keep running in the tray when I close the window</label>
@@ -799,6 +800,10 @@ $('#reset').onclick=async()=>{if(await confirmBox('Clear ALL accounts, bills and
 if(window.api){$('#backupSec').style.display='block';
  const refresh=()=>api.getConfig().then(c=>{$('#abOn').checked=c.autoBackup;$('#abDir').value=c.backupDir;$('#abMirror').value=c.mirrorDir||'';$('#abTray').checked=!!c.closeToTray;$('#abStart').checked=!!c.startup});refresh();
  $('#abOn').onchange=e=>api.setConfig({autoBackup:e.target.checked});
+ const showUpd=u=>{$('#updMsg').textContent=(u.packaged===false?'Updates work in the installed app. ':'')+'Version '+u.version+(u.msg?' - '+u.msg:'');$('#updGo').style.display=u.state==='ready'?'':'none'};
+ api.updStatus().then(showUpd);
+ $('#updBtn').onclick=async()=>{$('#updMsg').textContent='Checking...';let u=await api.updCheck();if(!u){u=await api.updStatus()}showUpd(u);setTimeout(()=>api.updStatus().then(showUpd),6000)};
+ $('#updGo').onclick=()=>api.updInstall();
  $('#abTray').onchange=e=>api.setConfig({closeToTray:e.target.checked});$('#abStart').onchange=e=>api.setConfig({startup:e.target.checked});
  $('#abMirrorPick').onclick=()=>api.pickMirror().then(refresh);
  $('#abList').onclick=async()=>{const l=await api.listBackups();if(!l.length)return toast('No backups found.');
