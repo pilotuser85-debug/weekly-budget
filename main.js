@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,ipcMain,dialog,Tray,nativeImage}=require('electron');
+const {app,BrowserWindow,Menu,ipcMain,dialog,Tray,nativeImage,screen}=require('electron');
 const fs=require('fs');const path=require('path');
 if(!app.requestSingleInstanceLock()){app.quit()}
 app.setAppUserModelId('com.weeklybudget.app');
@@ -20,11 +20,22 @@ async function doBackup(){
  while(files.length>c.keep)fs.unlinkSync(path.join(c.backupDir,files.shift()));
  return path.join(c.backupDir,name);
 }
+function savedBounds(){const b=loadCfg().win;if(!b||!b.width||!b.height)return{};
+ const ok=screen.getAllDisplays().some(d=>{const a=d.workArea;return b.x!==undefined&&b.x+b.width>a.x+60&&b.x<a.x+a.width-60&&b.y>=a.y-10&&b.y<a.y+a.height-60});
+ return ok?{x:b.x,y:b.y,width:b.width,height:b.height}:{width:b.width,height:b.height}}
+function keepBounds(){if(!win||win.isDestroyed()||win.isMinimized()||win.isFullScreen())return;
+ const c=loadCfg(),max=win.isMaximized();const prev=c.win||{};const nb=max?Object.assign({},prev,{max:true}):Object.assign({},win.getBounds(),{max:false});
+ try{saveCfg(Object.assign(c,{win:nb}))}catch(e){}}
 function create(){
- win=new BrowserWindow({width:1400,height:900,title:'Weekly Budget',icon:path.join(__dirname,'icon.png'),autoHideMenuBar:true,webPreferences:{contextIsolation:true,preload:path.join(__dirname,'preload.js')}});
+ const sb=savedBounds();
+ win=new BrowserWindow(Object.assign({width:1400,height:900},sb,{title:'Weekly Budget',icon:path.join(__dirname,'icon.png'),autoHideMenuBar:true,webPreferences:{contextIsolation:true,preload:path.join(__dirname,'preload.js')}}));
+ if(loadCfg().win&&loadCfg().win.max)win.maximize();
+ let tm=null;const later=()=>{clearTimeout(tm);tm=setTimeout(keepBounds,500)};
+ ['resize','move','maximize','unmaximize'].forEach(ev=>win.on(ev,later));
  Menu.setApplicationMenu(null);win.loadFile('index.html');
  let closing=false;
  win.on('close',async e=>{
+  keepBounds();
   if(closing)return;
   const c=loadCfg();
   if(c.closeToTray&&!quitting){e.preventDefault();if(c.autoBackup)try{await doBackup()}catch(x){}win.hide();return}
