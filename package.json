@@ -1,0 +1,28 @@
+{
+ "name": "weekly-budget",
+ "version": "1.4.0",
+ "description": "Weekly budgeting app",
+ "main": "main.js",
+ "author": "Weekly Budget",
+ "build": {
+  "appId": "com.weeklybudget.app",
+  "productName": "Weekly Budget",
+  "files": [
+   "main.js",
+   "preload.js",
+   "index.html",
+   "icon.png"
+  ],
+  "win": {
+   "target": [
+    "dir"
+   ],
+   "signAndEditExecutable": true,
+   "icon": "icon.ico"
+  }
+ },
+ "devDependencies": {
+  "electron": "^33.0.0",
+  "electron-builder": "^25.0.0"
+ }
+}

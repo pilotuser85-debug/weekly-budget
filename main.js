@@ -1,0 +1,54 @@
+const {app,BrowserWindow,Menu,ipcMain,dialog,Tray,nativeImage}=require('electron');
+const fs=require('fs');const path=require('path');
+if(!app.requestSingleInstanceLock()){app.quit()}
+app.setAppUserModelId('com.weeklybudget.app');
+let win=null,tray=null,quitting=false;
+const cfgPath=()=>path.join(app.getPath('userData'),'config.json');
+const defDir=()=>path.join(app.getPath('documents'),'Weekly Budget Backups');
+function loadCfg(){const c={autoBackup:true,backupDir:defDir(),keep:30,mirrorDir:'',closeToTray:false,startup:false};try{Object.assign(c,JSON.parse(fs.readFileSync(cfgPath(),'utf8')))}catch(e){}return c}
+function saveCfg(c){fs.mkdirSync(path.dirname(cfgPath()),{recursive:true});fs.writeFileSync(cfgPath(),JSON.stringify(c))}
+async function doBackup(){
+ const c=loadCfg();
+ const data=await win.webContents.executeJavaScript("localStorage.getItem('weeklyBudget.v1')");
+ if(!data)return null;
+ fs.mkdirSync(c.backupDir,{recursive:true});
+ const d=new Date(),p=n=>String(n).padStart(2,'0');
+ const name=`weekly-budget-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;
+ fs.writeFileSync(path.join(c.backupDir,name),data);
+ if(c.mirrorDir){try{fs.mkdirSync(c.mirrorDir,{recursive:true});fs.writeFileSync(path.join(c.mirrorDir,name),data)}catch(e){}}
+ const files=fs.readdirSync(c.backupDir).filter(f=>/^weekly-budget-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort();
+ while(files.length>c.keep)fs.unlinkSync(path.join(c.backupDir,files.shift()));
+ return path.join(c.backupDir,name);
+}
+function create(){
+ win=new BrowserWindow({width:1400,height:900,title:'Weekly Budget',icon:path.join(__dirname,'icon.png'),autoHideMenuBar:true,webPreferences:{contextIsolation:true,preload:path.join(__dirname,'preload.js')}});
+ Menu.setApplicationMenu(null);win.loadFile('index.html');
+ let closing=false;
+ win.on('close',async e=>{
+  if(closing)return;
+  const c=loadCfg();
+  if(c.closeToTray&&!quitting){e.preventDefault();if(c.autoBackup)try{await doBackup()}catch(x){}win.hide();return}
+  closing=true;
+  if(c.autoBackup){e.preventDefault();try{await doBackup()}catch(x){}}
+  win.destroy();
+ });
+}
+ipcMain.handle('cfg:get',()=>loadCfg());
+ipcMain.handle('cfg:set',(e,c)=>{const n=Object.assign(loadCfg(),c);saveCfg(n);applyCfg();return n});
+ipcMain.handle('cfg:pick',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});if(!r.canceled&&r.filePaths[0]){const n=Object.assign(loadCfg(),{backupDir:r.filePaths[0]});saveCfg(n);return n}return loadCfg()});
+ipcMain.handle('backup:now',()=>doBackup());
+ipcMain.handle('backup:latest',()=>{const c=loadCfg();try{const f=fs.readdirSync(c.backupDir).filter(f=>/^weekly-budget-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().pop();return f?fs.readFileSync(path.join(c.backupDir,f),'utf8'):null}catch(e){return null}});
+function mkTray(){if(tray)return;try{tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'icon.png')).resize({width:16,height:16}));tray.setToolTip('Weekly Budget');
+ const show=()=>{win.show();win.focus()};tray.on('click',show);
+ tray.setContextMenu(Menu.buildFromTemplate([{label:'Open Weekly Budget',click:show},{label:'Quit',click:()=>{quitting=true;app.quit()}}]))}catch(e){}}
+function applyCfg(){const c=loadCfg();try{app.setLoginItemSettings({openAtLogin:!!c.startup})}catch(e){}if(c.closeToTray)mkTray();else if(tray){tray.destroy();tray=null}}
+const listBk=()=>{const c=loadCfg();try{return fs.readdirSync(c.backupDir).filter(f=>/^weekly-budget-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse()}catch(e){return[]}};
+ipcMain.handle('backup:list',()=>listBk());
+ipcMain.handle('backup:read',(e,f)=>{if(!listBk().includes(f))return null;return fs.readFileSync(path.join(loadCfg().backupDir,f),'utf8')});
+ipcMain.handle('cfg:mirror',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});if(!r.canceled&&r.filePaths[0]){const n=Object.assign(loadCfg(),{mirrorDir:r.filePaths[0]});saveCfg(n);return n}return loadCfg()});
+ipcMain.handle('pdf:save',async()=>{const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),'weekly-budget.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});if(r.canceled||!r.filePath)return null;
+ const buf=await win.webContents.printToPDF({landscape:true,printBackground:true,preferCSSPageSize:true});fs.writeFileSync(r.filePath,buf);return r.filePath});
+app.whenReady().then(()=>{create();applyCfg()});
+app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
+app.on('before-quit',()=>{quitting=true});
+app.on('window-all-closed',()=>app.quit());
