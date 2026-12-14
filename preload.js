@@ -11,5 +11,10 @@ contextBridge.exposeInMainWorld('api',{
  updStatus:()=>ipcRenderer.invoke('upd:status'),
  updCheck:()=>ipcRenderer.invoke('upd:check'),
  updInstall:()=>ipcRenderer.invoke('upd:install'),
+ syncInfo:()=>ipcRenderer.invoke('sync:info'),
+ syncPick:()=>ipcRenderer.invoke('sync:pick'),
+ syncRead:()=>ipcRenderer.invoke('sync:read'),
+ syncWrite:t=>ipcRenderer.invoke('sync:write',t),
+ syncClear:()=>ipcRenderer.invoke('sync:clear'),
  savePdf:()=>ipcRenderer.invoke('pdf:save')
 });

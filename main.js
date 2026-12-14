@@ -45,6 +45,11 @@ function create(){
  });
 }
 ipcMain.handle('cfg:get',()=>loadCfg());
+ipcMain.handle('sync:info',()=>loadCfg().syncFile||'');
+ipcMain.handle('sync:pick',async()=>{const r=await dialog.showOpenDialog(win,{title:'Choose a folder inside Google Drive',properties:['openDirectory','createDirectory']});if(r.canceled||!r.filePaths[0])return '';const f=path.join(r.filePaths[0],'WeeklyBudget-sync.wbsync');const n=Object.assign(loadCfg(),{syncFile:f});saveCfg(n);return f});
+ipcMain.handle('sync:read',()=>{const f=loadCfg().syncFile;if(!f)return null;try{return fs.existsSync(f)?fs.readFileSync(f,'utf8'):null}catch(e){throw new Error('Could not read the sync file. Is Google Drive running?')}});
+ipcMain.handle('sync:write',(e,t)=>{const f=loadCfg().syncFile;if(!f)throw new Error('No sync file chosen');try{fs.writeFileSync(f,t,'utf8');return true}catch(x){throw new Error('Could not write the sync file. Is the folder available?')}});
+ipcMain.handle('sync:clear',()=>{const n=loadCfg();delete n.syncFile;saveCfg(n);return true});
 ipcMain.handle('cfg:set',(e,c)=>{const n=Object.assign(loadCfg(),c);saveCfg(n);applyCfg();return n});
 ipcMain.handle('cfg:pick',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});if(!r.canceled&&r.filePaths[0]){const n=Object.assign(loadCfg(),{backupDir:r.filePaths[0]});saveCfg(n);return n}return loadCfg()});
 ipcMain.handle('backup:now',()=>doBackup());
