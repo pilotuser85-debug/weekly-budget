@@ -31,7 +31,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\Weekly Budget\Uninstall Weekly Budget.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\Weekly Budget.lnk" "$INSTDIR\Weekly Budget.exe" "" "$INSTDIR\icon.ico" 0
   WriteRegStr HKCU "Software\WeeklyBudget" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayVersion" "1.8.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayVersion" "1.8.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayName" "Weekly Budget"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WeeklyBudget" "DisplayIcon" "$INSTDIR\icon.ico"
