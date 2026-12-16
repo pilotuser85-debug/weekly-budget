@@ -99,6 +99,10 @@ details.sd{background:var(--surface);border:1px solid var(--border);border-radiu
 #overview .tw table,#overview .tw tbody{display:table}#overview .tw{overflow-x:auto}#overview .tw tr{display:table-row;padding:0}#overview .tw td,#overview .tw th{display:table-cell;padding:6px 8px;font-size:12.5px;white-space:nowrap;width:auto}#overview .tw td::before{content:none}#overview .tw tr.hd{display:table-row}
 #manage .tw td{width:50%;flex-direction:column;align-items:flex-start;gap:2px;display:inline-flex;box-sizing:border-box;padding:4px 8px;vertical-align:top}#manage .tw tr{display:flex;flex-wrap:wrap;align-items:flex-start}#manage .tw tr.hd{display:none}#manage .tw td input{height:auto}#manage .tw td input,#manage .tw td select{max-width:100%;width:100%!important}}
 body.wide .weeks{display:grid;grid-template-columns:270px minmax(0,1fr)!important;gap:16px;align-items:start}body.wide .wkl{display:flex;flex-direction:column;gap:6px;grid-column:1;grid-row:1/span 200;position:sticky;top:8px;max-height:calc(100vh - 120px);overflow:auto}body.wide .wkl .b{display:flex;justify-content:space-between;gap:8px;text-align:left}body.wide .wkl .b.on{background:var(--accent);color:#fff}body.wide .wkl .b.on b{color:#fff}body.wide .wk{display:none;grid-column:2}body.wide .wk.sel{display:block}
+#rep{display:none}
+body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.dragover{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 10%,transparent)}.wk.dragover::after{content:attr(data-drop);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:13px;white-space:nowrap;z-index:5;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.debtOv .tw table{width:100%}
+@media print{body.rep>*:not(#rep):not(style){display:none!important}body.rep #rep{display:block;color:#000;background:#fff;font-size:12px}#rep h1{font-size:20px;margin:0 0 6px}#rep h2{font-size:14px;margin:14px 0 4px}#rep table{width:100%;border-collapse:collapse}#rep th,#rep td{border-bottom:1px solid #bbb;padding:3px 6px;text-align:left}#rep .n{text-align:right}#rep .rs{margin:4px 0}}
 @media print{.mcal{min-width:0}.mvw{overflow:visible}#gs,#menuBtn,#menuPop{display:none!important}header,.noprint,.form,.months,.adj,.mv{display:none!important}body{background:#fff;color:#000}main{padding:0}.weeks{grid-template-columns:repeat(2,1fr)}.sec{display:none}#weeks{display:block}.wk{break-inside:avoid;color:#000}}
 </style>
 </head>
@@ -108,7 +112,7 @@ body.wide .weeks{display:grid;grid-template-columns:270px minmax(0,1fr)!importan
 <span style="margin-left:auto;display:flex;gap:8px;align-items:center;position:relative">
 <input id="gs" placeholder="Search accounts and bills" aria-label="Search" style="width:190px">
 <span id="saved" aria-live="polite"></span><button class="b" id="menuBtn" aria-haspopup="true" aria-expanded="false">Menu</button>
-<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
+<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="menuRecon" role="menuitem">Reconcile balance</button><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
 </span>
 </header>
 <main>
@@ -116,7 +120,7 @@ body.wide .weeks{display:grid;grid-template-columns:270px minmax(0,1fr)!importan
 
 <section id="weeks" class="sec">
  <div class="bar noprint"><label class="muted">Year <select class="ysel"></select></label>
-  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button><button class="b" id="csvBtn">Export month (CSV)</button><button class="b" id="printBtn">Print</button></div>
+  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button><button class="b" id="csvBtn">Export month (CSV)</button><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button></div>
  <div id="weekAlert"></div>
  <div class="months noprint" id="monthTabs"></div>
  <div class="weeks" id="weekGrid"></div>
@@ -203,6 +207,7 @@ body.wide .weeks{display:grid;grid-template-columns:270px minmax(0,1fr)!importan
   <label>Pay per paycheck<input data-s="pay" type="number" step="0.01"></label>
   <label>Paid<select data-s="payFreq"><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="semimonthly">Twice a month (15th and last day)</option><option value="monthly">Once a month</option></select></label>
   <label>A payday (date, for biweekly or monthly)<input data-s="payFirst" type="date"></label>
+  <label>Payday weekday (for weekly pay)<select data-s="payDow"><option value="">Not set</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
   <label>Months with split weeks<select data-s="splitMonth"><option value="start">Week belongs to the month it starts in</option><option value="majority">Week belongs to the month with most of its days</option></select></label>
   <label>Week starts on<select data-s="weekStart" data-num><option value="0">Sunday</option><option value="1">Monday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
   <label>VA benefits (on the 1st)<input data-s="va" type="number" step="0.01"></label>
@@ -223,7 +228,7 @@ body.wide .weeks{display:grid;grid-template-columns:270px minmax(0,1fr)!importan
  <p class="muted">When on, each card or loan payment lowers its balance on its due date (interest is taken into account if you entered an APR). You can also tick payments by hand on the Weekly page.</p></div></details>
  <details class="sd" data-t="Reminders"><summary>Reminders</summary><div class="sdb">
  <div class="form"><label>Remind me about bills due within (days)<input data-s="remindDays" type="number" min="0" max="30" style="width:90px"></label>
-  <label class="ck"><input type="checkbox" data-s="notify"> Notify me about bills (Windows: when I open the app. Android: every morning at 8 when a bill is due today or tomorrow)</label></div></div></details>
+  <label class="ck"><input type="checkbox" data-s="notify"> Notify me about bills (Windows: a notification at 8 each morning while the app is running, so turn on Keep running in the tray under Save and restore. Also once when you open the app after 8. Android: every morning at 8 when a bill is due today or tomorrow)</label></div></div></details>
  <details class="sd" data-t="Privacy"><summary>Privacy</summary><div class="sdb">
  <div class="form"><span id="lockStat" class="muted"></span><button class="b" id="pwSet"></button><button class="b" id="pwOff">Remove password</button>
   <label>Lock after idle<select data-s="lockMin" data-num><option value="0">Never</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label></div>
@@ -304,7 +309,7 @@ const sstore={get:()=>{try{return JSON.parse(localStorage.getItem('weeklyBudget.
 /*ENDSTORE*/
 const CATS=['Housing','Utilities','Bill','Insurance','Vehicle','Food','Debt','Subscriptions','Savings','Other'];
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const def={edited:'',log:[],tourDone:false,lastBackup:'',lastCat:'',lastBank:'',setOpen:{},cur:'$',cents:true,font:'default',radius:12,borderW:1,shadow:false,density:'comfortable',cols:4,posColor:'',negColor:'',cardText:'',showCat:true,showCarried:true,hidePaid:false,title:'Weekly Budget',dateFmt:'us',pendingOn:false,wizDone:false,nw:[],recon:[],vaRule:'prior',remindDays:5,notify:true,trackFrom:'',lastNotify:'',lockMin:10,view:'weeks',payFreq:'weekly',payFirst:'',splitMonth:'start',spendLog:[],caps:{},fontScale:100,hc:false,accounts:[],bills:[],goals:[],extra:[],extraPay:[],amtOv:{},payChanges:[],weekPay:{},anchors:{},paid:{},moved:{},pay:0,va:0,weekStart:1,start:'',startDate:'2026-12-01',low:100,auto:false,autoSince:'',theme:'light',cardW:260,cardColor:'#ffffff',alpha:100,accent:'#1f6f5c',bg:'#f4f2ee',year:2027,month:0,bSearch:'',bCat:'',bSort:'date'};
+const def={edited:'',payDow:'',log:[],tourDone:false,lastBackup:'',lastCat:'',lastBank:'',setOpen:{},cur:'$',cents:true,font:'default',radius:12,borderW:1,shadow:false,density:'comfortable',cols:4,posColor:'',negColor:'',cardText:'',showCat:true,showCarried:true,hidePaid:false,title:'Weekly Budget',dateFmt:'us',pendingOn:false,wizDone:false,nw:[],recon:[],vaRule:'prior',remindDays:5,notify:true,trackFrom:'',lastNotify:'',lockMin:10,view:'weeks',payFreq:'weekly',payFirst:'',splitMonth:'start',spendLog:[],caps:{},fontScale:100,hc:false,accounts:[],bills:[],goals:[],extra:[],extraPay:[],amtOv:{},payChanges:[],weekPay:{},anchors:{},paid:{},moved:{},pay:0,va:0,weekStart:1,start:'',startDate:'2026-12-01',low:100,auto:false,autoSince:'',theme:'light',cardW:260,cardColor:'#ffffff',alpha:100,accent:'#1f6f5c',bg:'#f4f2ee',year:2027,month:0,bSearch:'',bCat:'',bSort:'date'};
 const uid=()=>Math.random().toString(36).slice(2,10);
 function normalize(o){const s=Object.assign({},JSON.parse(JSON.stringify(def)),o||{});if(s.startDate==='2027-01-01')s.startDate='2026-12-01';['accounts','bills','goals','extra','payChanges','extraPay','spendLog','recon','log'].forEach(k=>{s[k]=s[k]||[];s[k].forEach(x=>{if(!x.id)x.id=uid()})});s.bills.forEach(b=>{if(!b.cat)b.cat='Other'});['weekPay','anchors','paid','moved','amtOv','caps','setOpen'].forEach(k=>s[k]=s[k]||{});if(!s.trackFrom){const t=new Date();s.trackFrom=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}return s}
 let S=normalize({});
@@ -408,7 +413,7 @@ function payHits(w,we){const f=S.payFreq||'weekly';if(f==='weekly')return 1;let 
  if(f==='monthly'){const day=S.payFirst?pd(S.payFirst).getDate():1;for(let m=-1;m<=1;m++){const y=w.getFullYear(),mo=w.getMonth()+m;const d=new Date(y,mo,Math.min(day,dim(y,mo)));if(d>=w&&d<we)n++}return n}
  return 1}
 function payDayIn(w){const we=addD(w,7),f=S.payFreq||'weekly';
- if(f==='weekly'){if(S.payFirst){const wd=pd(S.payFirst).getDay();for(let i=0;i<7;i++){const d=addD(w,i);if(d.getDay()===wd)return d}}return addD(w,6)}
+ if(f==='weekly'){if(S.payDow!==''&&S.payDow!=null&&!isNaN(+S.payDow)){for(let i=0;i<7;i++){const d=addD(w,i);if(d.getDay()===+S.payDow)return d}}if(S.payFirst){const wd=pd(S.payFirst).getDay();for(let i=0;i<7;i++){const d=addD(w,i);if(d.getDay()===wd)return d}}return addD(w,6)}
  if(f==='biweekly'){const an=pd(S.payFirst||S.startDate||'2026-12-01');let d=new Date(an);if(d<w)d=addD(d,Math.floor((w-d)/864e5/14)*14);else while(d>=addD(w,14))d=addD(d,-14);for(;d<we;d=addD(d,14))if(d>=w)return d;return null}
  const c=[];for(let m=-1;m<=1;m++){const y=w.getFullYear(),mo=w.getMonth()+m;if(f==='semimonthly')c.push(new Date(y,mo,15),new Date(y,mo,dim(y,mo)));else{const day=S.payFirst?pd(S.payFirst).getDate():1;c.push(new Date(y,mo,Math.min(day,dim(y,mo))))}}
  return c.filter(d=>d>=w&&d<we).sort((a,b)=>a-b)[0]||null}
@@ -509,7 +514,7 @@ function remHTML(){const r=reminders();if(!r.overdue.length&&!r.soon.length)retu
  const when=o=>{const n=Math.round((o.d-t)/864e5);return n<0?`${-n} day${n==-1?'':'s'} overdue`:n===0?'due today':n===1?'due tomorrow':`due in ${n} days`};
  const row=(o,c)=>`<div class=rem><span><b class="${c}">${esc(when(o))}</b> - ${esc(o.name)} (${fmt(o.d)})</span><span>${money(o.amt)} <button class="b rp" data-k="${esc(o.key)}" style="padding:2px 10px">Mark paid</button></span></div>`;
  return`<div class="alert ${r.overdue.length?'red':''}"><b>Reminders</b>${r.overdue.map(o=>row(o,'neg')).join('')}${r.soon.map(o=>row(o,'')).join('')}</div>`}
-function checkNotify(){if(!window.api||!S.notify||S.lastNotify===iso(today())||!('Notification' in window))return;const r=reminders();if(!r.overdue.length&&!r.soon.length)return;
+function checkNotify(){if(!window.api||!S.notify||(window.api.setReminders&&new Date().getHours()<8)||S.lastNotify===iso(today())||!('Notification' in window))return;const r=reminders();if(!r.overdue.length&&!r.soon.length)return;
  const parts=[];if(r.overdue.length)parts.push(r.overdue.length+' overdue');if(r.soon.length)parts.push(r.soon.length+' due in the next '+num(S.remindDays)+' days');
  try{new Notification('Weekly Budget',{body:parts.join(', ')+': '+[...r.overdue,...r.soon].slice(0,3).map(o=>o.name+' '+money(o.amt)).join(', ')});S.lastNotify=iso(today());persist()}catch(e){}}
 function yearList(){const sy=pd(S.startDate||'2026-12-01').getFullYear();const a=Math.min(2026,sy);const L=[];for(let y=a;y<a+10;y++)L.push(y);if(!L.includes(S.year))L.push(S.year);return L.sort()}
@@ -732,7 +737,7 @@ async function planner(extra,mode){
 async function reconcile(){const banks=S.accounts.filter(a=>a.type==='bank');if(!banks.length)return toast('Add a bank account first');
  const r=await dialog({title:'Reconcile balance',body:`<label>Bank<select name="b">${banks.map(b=>`<option value="${b.id}">${esc(b.name)} (${money(num(b.balance))})</option>`).join('')}</select></label><label>Actual balance from your bank<input name="v" type="number" step="0.01"></label>`});
  if(!r||r.v.v==='')return;const b=banks.find(x=>x.id===r.v.b),nv=num(r.v.v),old=num(b.balance);
- S.recon.push({id:uid(),d:iso(today()),bank:b.id,old,nv});b.balance=String(r2(nv));save();toast('Difference '+money(nv-old)+' recorded')}
+ S.recon.push({id:uid(),d:iso(today()),bank:b.id,old,nv});b.balance=String(r2(nv));save();toast('Difference '+money(nv-old)+' recorded.'+(Math.abs(nv-old)>=0.01?' If that is not what you expected, check for an unpaid or missing bill.':''),undo)}
 async function quickAdd(date){const r=await dialog({title:'Quick add',body:`<label>Name<input name="n"></label><label>Amount<input name="a" type="number" step="0.01"></label><label>Date<input name="d" type="date" value="${date||iso(today())}"></label><label>Repeats<select name="f"><option value="once">One time</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label><label>Category<select name="c">${CATS.map(c=>`<option ${c===(S.lastCat||'Other')?'selected':''}>${c}</option>`).join('')}</select></label><label>Pay from<select name="b">${bankOpts(S.lastBank||'')}</select></label>`});
  if(!r||!r.v.n||!r.v.d)return;S.lastCat=r.v.c;S.lastBank=r.v.b;S.bills.push({id:uid(),name:r.v.n,amount:r.v.a,date:r.v.d,freq:r.v.f,cat:r.v.c,bank:r.v.b});save()}
 async function bulkEdit(){const r=await dialog({title:'Bulk edit',body:`<label>Apply to<select name="t"><option value="bills">Bills</option><option value="accts">Credit cards and loans</option></select></label><label>Name contains (blank for all)<input name="f"></label><label>Action<select name="a"><option value="cat">Set category</option><option value="bank">Set pay-from bank</option><option value="end">Set end date</option><option value="var">Mark amount varies</option><option value="fix">Mark amount fixed</option><option value="del">Delete</option></select></label><label>Category<select name="c">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label><label>Pay-from bank<select name="b">${bankOpts('')}</select></label><label>End date<input name="e" type="date"></label>`});
@@ -1025,14 +1030,14 @@ const SY={
  async write(t){if(window.api&&api.syncWrite)return await api.syncWrite(t);const r=AndroidBridge.syncWrite(t);if(r!=='ok')throw new Error(String(r).slice(4)||'Could not write the sync file')}
 };
 let syncBusy=false,syncTm=0,syncMsg='';
-let remTm=0;function schedRem(){clearTimeout(remTm);if(window.AndroidBridge&&AndroidBridge.setReminders)remTm=setTimeout(pushReminders,3000)}
-function pushReminders(){pushWidget();if(!(window.AndroidBridge&&AndroidBridge.setReminders)||locked)return;if(!S.notify){AndroidBridge.setReminders('[]');return}
- AndroidBridge.askNotif();const t=today(),list=occurrences(t,addD(t,33)).filter(o=>!S.paid[o.key]&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&!o.noncash),out=[];
+let remTm=0;function schedRem(){clearTimeout(remTm);if((window.AndroidBridge&&AndroidBridge.setReminders)||(window.api&&api.setReminders))remTm=setTimeout(pushReminders,3000)}
+function pushReminders(){pushWidget();const andr=!!(window.AndroidBridge&&AndroidBridge.setReminders),pc=!!(window.api&&api.setReminders);if(!(andr||pc)||locked)return;const send=j=>andr?AndroidBridge.setReminders(j):api.setReminders(j);if(!S.notify){send('[]');return}
+ if(andr)AndroidBridge.askNotif();const t=today(),list=occurrences(t,addD(t,33)).filter(o=>!S.paid[o.key]&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&!o.noncash),out=[];
  const nm=a=>a.slice(0,4).map(o=>o.name+' '+money(o.amt)).join(', ')+(a.length>4?' and '+(a.length-4)+' more':'');
  for(let i=0;i<31;i++){const d=addD(t,i),on=list.filter(o=>iso(o.d)===iso(d)),nx=list.filter(o=>iso(o.d)===iso(addD(d,1)));if(!on.length&&!nx.length)continue;
   const txt=(on.length?'Due today: '+nm(on)+'. ':'')+(nx.length?'Due tomorrow: '+nm(nx)+'.':'');
   out.push({t:new Date(d.getFullYear(),d.getMonth(),d.getDate(),8,0,0).getTime(),keys:on.map(o=>o.key),title:on.length?on.length+' bill'+(on.length>1?'s':'')+' due today':nx.length+' bill'+(nx.length>1?'s':'')+' due tomorrow',text:txt.trim()})}
- AndroidBridge.setReminders(JSON.stringify(out))}
+ send(JSON.stringify(out))}
 function updatePhoneUI(){const sec=$('#phoneSec');if(!sec)return;const ok=!!(window.AndroidBridge&&AndroidBridge.bioAvail);sec.hidden=!ok;if(!ok)return;const av=AndroidBridge.bioAvail();$('#phBio').disabled=!av;$('#phBio').checked=av&&AndroidBridge.bioGet();$('#phNote').textContent=av?'':'Set a screen lock on this phone first (Android Settings, Security) to use this.'}
 function schedSync(){clearTimeout(syncTm);if(!SY.avail()||!sstore.get().pw)return;syncTm=setTimeout(()=>syncNow(false),8000)}
 const fmtT=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
@@ -1052,7 +1057,7 @@ async function syncNow(manual){
   let c;
   if(cf.base!==undefined&&re===cf.base)c='push';
   else if(empty||(cf.base!==undefined&&le===cf.base))c='pull';
-  else{const r=await dialog({title:'Choose which copy to keep',body:`<p>This device and the sync file both have changes.</p><p class="note">This device last changed: ${fmtT(le)}<br>Sync file last changed: ${fmtT(re)}</p><p>Using the sync file replaces what is on this device (you can Undo). Keeping this device replaces the sync file.</p>`,ok:'Use sync file',cancel:'Decide later',extra:['Keep this device']});c=!r?null:r.extra===0?'push':'pull'}
+  else{if(window.__bg){syncMsg='Waiting for your choice.';return}const r=await dialog({title:'Choose which copy to keep',body:`<p>This device and the sync file both have changes.</p><p class="note">This device last changed: ${fmtT(le)}<br>Sync file last changed: ${fmtT(re)}</p><p>Using the sync file replaces what is on this device (you can Undo). Keeping this device replaces the sync file.</p>`,ok:'Use sync file',cancel:'Decide later',extra:['Keep this device']});c=!r?null:r.extra===0?'push':'pull'}
   if(c==='push')await push();
   else if(c==='pull'){undoSt.push(JSON.stringify(S));restoreSnap(txt);cf.base=re;cf.last=now;sstore.set(cf);syncMsg='Updated from the sync file at '+fmtT(now);toast('Updated from your other device.',undo)}
   else syncMsg='Waiting for your choice.';
@@ -1142,6 +1147,56 @@ if(window.AndroidBridge){
 // sync more often while the app is open, and push when leaving
 setInterval(()=>{if(document.visibilityState==='visible')schedSync()},240000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&SY.avail()&&sstore.get().pw){clearTimeout(syncTm);syncNow(false)}});
+
+/* ---------- v: what if, debt overview, reports, drag, reconcile ---------- */
+window.__bg=/bgsync=1/.test(location.search);
+const wfStats=()=>{const t=today(),fw=computeWeeks().filter(w=>w.end>=t).slice(0,26);if(!fw.length)return null;const lo=fw.reduce((a,w)=>w.rem<a.rem?w:a,fw[0]);return{lo:lo.rem,loWk:lo.start,neg:fw.filter(w=>w.rem<0).length,end:fw[fw.length-1].rem}};
+async function whatIf(){
+ const bl=S.bills.map(b=>`<option value="${b.id}">${esc(b.name)} (${money(num(b.amount))})</option>`).join('');
+ const r=await dialog({title:'What if',ok:'See the effect',body:`<p class="note">Try a change and see how your next 26 weeks look. Nothing is saved unless you choose to add it.</p><label>What if I<select name="k"><option value="once">make a one-time purchase</option><option value="rec">add a repeating bill</option><option value="wk">spend more every week</option><option value="cut">cancel a bill</option></select></label><label>Amount<input name="a" type="number" step="0.01"></label><label>Date (first payment)<input name="d" type="date" value="${iso(today())}"></label><label>Repeats (repeating bill)<select name="f"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label><label>Bill to cancel<select name="b">${bl}</select></label>`});
+ if(!r)return;const v=r.v;if(v.k!=='cut'&&!num(v.a))return toast('Enter an amount');if(v.k==='cut'&&!v.b)return toast('Add a bill first');
+ const mk=st=>{if(v.k==='once')st.bills.push({id:uid(),name:'What if purchase',amount:v.a,date:v.d,freq:'once',cat:'Other',bank:S.lastBank||''});
+  else if(v.k==='rec')st.bills.push({id:uid(),name:'What if bill',amount:v.a,date:v.d,freq:v.f,cat:'Other',bank:S.lastBank||''});
+  else if(v.k==='wk')st.spendLog.push({id:uid(),date:v.d,amount:v.a,cat:'Other',note:'What if spending',freq:'weekly'});
+  else{const i=st.bills.findIndex(b=>b.id===v.b);if(i>=0)st.bills.splice(i,1)}};
+ const keep=S;let a0=null,a1=null;try{a0=wfStats();S=normalize(JSON.parse(JSON.stringify(keep)));mk(S);a1=wfStats()}catch(e){}finally{S=keep}
+ if(!a0||!a1)return toast('Add your accounts and pay first.');
+ const d=(x,y)=>{const z=y-x;return z===0?'':` <span class="${z<0?'neg':'pos'}">(${z<0?'-':'+'}${money(Math.abs(z))})</span>`};
+ const body=`<table><tr><th></th><th class=n>Now</th><th class=n>With this</th></tr><tr><td>Lowest balance</td><td class=n>${money(a0.lo)}</td><td class=n>${money(a1.lo)}${d(a0.lo,a1.lo)}</td></tr><tr><td>Week of the lowest</td><td class=n>${fmt(a0.loWk)}</td><td class=n>${fmt(a1.loWk)}</td></tr><tr><td>Weeks below zero</td><td class=n>${a0.neg}</td><td class=n>${a1.neg}</td></tr><tr><td>Balance in 26 weeks</td><td class=n>${money(a0.end)}</td><td class=n>${money(a1.end)}${d(a0.end,a1.end)}</td></tr></table>${a1.neg>a0.neg?'<p class="neg">This would put more weeks below zero.</p>':a1.lo<num(S.low)&&a0.lo>=num(S.low)?'<p class="warn">This would drop a week below your low-balance warning.</p>':''}`;
+ const r2_=await dialog({title:'What if: the effect',ok:v.k==='cut'?'Cancel that bill for real':v.k==='wk'?'Add this spending':'Add it to my bills',cancel:'Close',body});
+ if(!r2_)return;
+ if(v.k==='cut'){const b=S.bills.find(x=>x.id===v.b);if(b&&await confirmBox('Remove "'+b.name+'" from your bills?','Remove')){S.bills.splice(S.bills.indexOf(b),1);save();toast('Bill removed',undo)}return}
+ mk(S);save();toast('Added',undo)}
+function renderDebtOv(){const el=$('#ovBody');if(!el)return;el.querySelectorAll('.debtOv').forEach(x=>x.remove());if(!S.accounts.length)return;
+ const ds=S.accounts.filter(a=>a.type!=='bank'&&num(a.balance)>0.005),bank=S.accounts.filter(a=>a.type==='bank').reduce((q,a)=>q+num(a.balance),0),debt=ds.reduce((q,a)=>q+num(a.balance),0),int=ds.reduce((q,a)=>q+num(a.balance)*num(a.apr)/1200,0);
+ const mins=ds.length?simPlan(0,'min'):null,f=x=>!x?'-':x.left?'More than 50 years':new Date(today().getFullYear(),today().getMonth()+x.mo,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ const rows=ds.map(a=>{const p=payoff(a);return `<tr><td>${esc(a.name)}</td><td>${a.type==='loan'?'Loan':'Card'}</td><td class=n>${money(num(a.balance))}</td><td class=n>${num(a.apr)?num(a.apr)+'%':'-'}</td><td class=n>${num(a.payment)?money(num(a.payment)):'-'}</td><td>${p?esc(p.txt):'-'}</td><td class=n>${p&&p.int?money(p.int):'-'}</td></tr>`}).join('');
+ const nwp=S.nw.map(x=>({v:x.v,x:x.m}));
+ el.insertAdjacentHTML('beforeend',`<div class="debtOv"><h2>Net worth and debt</h2><div class="tiles"><div class="tile"><div class="l">Bank balances</div><div class="v pos">${money(bank)}</div></div><div class="tile"><div class="l">Total debt</div><div class="v neg">${money(debt)}</div></div><div class="tile"><div class="l">Net worth</div><div class="v ${bank-debt<0?'neg':'pos'}">${money(bank-debt)}</div></div><div class="tile"><div class="l">Debt free (minimum payments)</div><div class="v" style="font-size:18px">${ds.length?f(mins):'No debt'}</div><div class="note">Interest about ${money(int)} per month</div></div></div>${rows?`<div class="tw"><table><tr><th>Name</th><th>Type</th><th class=n>Balance</th><th class=n>APR</th><th class=n>Payment per month</th><th>Paid off</th><th class=n>Interest left</th></tr>${rows}</table></div><p><button class="b" data-act="plan">Open payoff planner</button></p>`:''}${nwp.length>=2?`<h2>Net worth by month</h2><div class="tile">${lineChart(nwp,'var(--pos)')}</div>`:''}</div>`)}
+{const _ro=renderOverview;renderOverview=function(){_ro.apply(this,arguments);try{renderDebtOv()}catch(e){}}}
+{const _rm=renderMore;renderMore=function(){_rm.apply(this,arguments);const h2=[...document.querySelectorAll('#home h2')].find(x=>x.textContent.trim().startsWith('Bank accounts'));if(h2&&!h2.querySelector('[data-act=recon]'))h2.insertAdjacentHTML('beforeend',' <button class="b" data-act="recon" style="margin-left:10px;font-size:12px">Reconcile balance</button>')}}
+$('#menuRecon').onclick=reconcile;$('#menuWhatIf').onclick=whatIf;
+function printReport(pdf){
+ const m=S.month,y=S.year,ws=W.filter(w=>wD(w).getFullYear()==y&&wD(w).getMonth()==m);if(!ws.length)return toast('No weeks in this month.');
+ const inc=ws.reduce((q,w)=>q+w.pay+w.va+w.extraT,0),bl=ws.reduce((q,w)=>q+w.total,0),last=ws[ws.length-1];
+ const wr=ws.map(w=>`<tr><td>${fmt(w.start)} to ${fmt(w.end)}</td><td class=n>${money(w.prev)}</td><td class=n>${money(w.pay+w.va+w.extraT)}</td><td class=n>${money(w.total)}</td><td class=n><b>${money(w.rem)}</b></td></tr>`).join('');
+ const br=ws.flatMap(w=>w.bills).filter(b=>!b.nodate).sort((a,b)=>a.d-b.d).map(b=>`<tr><td>${fmt(b.d)}</td><td>${esc(b.name)}</td><td>${esc(b.cat||'')}</td><td class=n>${money(b.amt)}</td><td>${S.paid[b.key]?'Paid':''}</td></tr>`).join('');
+ const el=document.createElement('div');el.id='rep';
+ el.innerHTML=`<h1>${esc(S.title||'Weekly Budget')}: ${MN[m]} ${y}</h1><p class="rs">Income ${money(inc)} &nbsp; Bills ${money(bl)} &nbsp; Net ${money(inc-bl)} &nbsp; Balance after the last week ${money(last.rem)}</p><h2>Weeks</h2><table><tr><th>Week</th><th class=n>Carried over</th><th class=n>Income</th><th class=n>Bills</th><th class=n>Remaining</th></tr>${wr}</table><h2>Bills by date</h2><table><tr><th>Date</th><th>Bill</th><th>Category</th><th class=n>Amount</th><th>Status</th></tr>${br||'<tr><td colspan=5>No bills</td></tr>'}</table><p class="rs">Printed ${new Date().toLocaleDateString()}</p>`;
+ const st=document.createElement('style');st.media='print';st.textContent='@page{size:letter portrait;margin:12mm}';
+ document.body.append(el,st);document.body.classList.add('rep');
+ const done=()=>{document.body.classList.remove('rep');el.remove();st.remove()};
+ if(pdf&&window.api&&api.savePdf){api.savePdf().then(r=>{done();if(r)toast('Saved PDF')}).catch(done)}
+ else{addEventListener('afterprint',done,{once:true});setTimeout(()=>{if(document.body.classList.contains('rep'))done()},120000);window.print()}}
+$('#repBtn').onclick=()=>printReport(false);if(window.api&&window.api.savePdf){$('#repPdf').style.display='';$('#repPdf').onclick=()=>printReport(true)}
+// clearer drag and drop
+document.addEventListener('dragstart',e=>{if(dragKey)document.body.classList.add('dragging')});
+document.addEventListener('dragend',()=>{document.body.classList.remove('dragging');document.querySelectorAll('.wk[data-drop]').forEach(x=>x.removeAttribute('data-drop'))});
+document.addEventListener('drop',()=>{document.body.classList.remove('dragging');document.querySelectorAll('.wk[data-drop]').forEach(x=>x.removeAttribute('data-drop'))},true);
+document.addEventListener('dragover',e=>{const w=e.target.closest&&e.target.closest('.wk');if(!dragKey||!w)return;const o=OCC[dragKey];if(!o)return;const off=Math.round((o.d-weekStartOf(o.d))/864e5),nd=addD(pd(w.dataset.wi),off);const t='Drop to move to '+nd.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});if(w.dataset.drop!==t)w.dataset.drop=t});
+// Android: refresh if a background sync changed the data
+if(window.AndroidBridge&&!window.__bg)document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;try{const raw=localStorage.getItem('weeklyBudget.v1');if(raw){const e=JSON.parse(raw).edited||'';if(e>(S.edited||''))location.reload()}}catch(x){}});
+if(window.__bg&&window.AndroidBridge)setTimeout(async()=>{for(let i=0;i<40&&syncBusy;i++)await new Promise(r=>setTimeout(r,500));await new Promise(r=>setTimeout(r,800));if(AndroidBridge.bgDone)AndroidBridge.bgDone()},4500);
 </script>
 </body>
 </html>

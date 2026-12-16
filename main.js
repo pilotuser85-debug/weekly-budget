@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,ipcMain,dialog,Tray,nativeImage,screen}=require('electron');
+const {app,BrowserWindow,Menu,ipcMain,dialog,Tray,nativeImage,screen,Notification}=require('electron');
 const fs=require('fs');const path=require('path');
 if(!app.requestSingleInstanceLock()){app.quit()}
 app.setAppUserModelId('com.weeklybudget.app');
@@ -28,7 +28,7 @@ function keepBounds(){if(!win||win.isDestroyed()||win.isMinimized()||win.isFullS
  try{saveCfg(Object.assign(c,{win:nb}))}catch(e){}}
 function create(){
  const sb=savedBounds();
- win=new BrowserWindow(Object.assign({width:1400,height:900},sb,{title:'Weekly Budget',icon:path.join(__dirname,'icon.png'),autoHideMenuBar:true,webPreferences:{contextIsolation:true,preload:path.join(__dirname,'preload.js')}}));
+ win=new BrowserWindow(Object.assign({width:1400,height:900},sb,{title:'Weekly Budget',icon:path.join(__dirname,'icon.png'),autoHideMenuBar:true,webPreferences:{backgroundThrottling:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')}}));
  if(loadCfg().win&&loadCfg().win.max)win.maximize();
  let tm=null;const later=()=>{clearTimeout(tm);tm=setTimeout(keepBounds,500)};
  ['resize','move','maximize','unmaximize'].forEach(ev=>win.on(ev,later));
@@ -62,6 +62,14 @@ const listBk=()=>{const c=loadCfg();try{return fs.readdirSync(c.backupDir).filte
 ipcMain.handle('backup:list',()=>listBk());
 ipcMain.handle('backup:read',(e,f)=>{if(!listBk().includes(f))return null;return fs.readFileSync(path.join(loadCfg().backupDir,f),'utf8')});
 ipcMain.handle('cfg:mirror',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});if(!r.canceled&&r.filePaths[0]){const n=Object.assign(loadCfg(),{mirrorDir:r.filePaths[0]});saveCfg(n);return n}return loadCfg()});
+let remList=[],remTimers=[];
+function schedRem(){remTimers.forEach(clearTimeout);remTimers=[];const now=Date.now();remList.forEach(r=>{const d=r.t-now;if(d>0&&d<20*864e5)remTimers.push(setTimeout(()=>{try{const n=new Notification({title:r.title,body:r.text,icon:path.join(__dirname,'icon.png')});n.on('click',()=>{if(win){win.show();win.focus()}});n.show()}catch(e){}},d))})}
+ipcMain.handle('rem:set',(e,j)=>{try{remList=JSON.parse(j)}catch(x){remList=[]}schedRem();return true});
+setInterval(schedRem,3*3600*1000);
+let remList=[],remTimers=[];
+function schedRem(){remTimers.forEach(clearTimeout);remTimers=[];const now=Date.now();remList.forEach(r=>{const d=r.t-now;if(d>0&&d<20*864e5)remTimers.push(setTimeout(()=>{try{const n=new Notification({title:r.title,body:r.text,icon:path.join(__dirname,'icon.png')});n.on('click',()=>{if(win){win.show();win.focus()}});n.show()}catch(e){}},d))})}
+ipcMain.handle('rem:set',(e,j)=>{try{remList=JSON.parse(j)}catch(x){remList=[]}schedRem();return true});
+setInterval(schedRem,3*3600*1000);
 ipcMain.handle('pdf:save',async()=>{const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),'weekly-budget.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});if(r.canceled||!r.filePath)return null;
  const buf=await win.webContents.printToPDF({landscape:true,printBackground:true,preferCSSPageSize:true});fs.writeFileSync(r.filePath,buf);return r.filePath});
 let upd={state:'idle',msg:''};
