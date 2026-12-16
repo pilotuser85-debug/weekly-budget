@@ -99,6 +99,7 @@ details.sd{background:var(--surface);border:1px solid var(--border);border-radiu
 #overview .tw table,#overview .tw tbody{display:table}#overview .tw{overflow-x:auto}#overview .tw tr{display:table-row;padding:0}#overview .tw td,#overview .tw th{display:table-cell;padding:6px 8px;font-size:12.5px;white-space:nowrap;width:auto}#overview .tw td::before{content:none}#overview .tw tr.hd{display:table-row}
 #manage .tw td{width:50%;flex-direction:column;align-items:flex-start;gap:2px;display:inline-flex;box-sizing:border-box;padding:4px 8px;vertical-align:top}#manage .tw tr{display:flex;flex-wrap:wrap;align-items:flex-start}#manage .tw tr.hd{display:none}#manage .tw td input{height:auto}#manage .tw td input,#manage .tw td select{max-width:100%;width:100%!important}}
 body.wide .weeks{display:grid;grid-template-columns:270px minmax(0,1fr)!important;gap:16px;align-items:start}body.wide .wkl{display:flex;flex-direction:column;gap:6px;grid-column:1;grid-row:1/span 200;position:sticky;top:8px;max-height:calc(100vh - 120px);overflow:auto}body.wide .wkl .b{display:flex;justify-content:space-between;gap:8px;text-align:left}body.wide .wkl .b.on{background:var(--accent);color:#fff}body.wide .wkl .b.on b{color:#fff}body.wide .wk{display:none;grid-column:2}body.wide .wk.sel{display:block}
+.bar .muted,.bar label,#home>p,#home>.muted,#weeks>p,#ovBody>p,#ovBody>.note,#manage>p,#settings>p{color:var(--pmuted,var(--muted))}#home>h2,#weeks>h2,#ovBody>h2,#manage>h2,#settings>h2{color:var(--ptext,var(--text))}
 #rep{display:none}
 body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.dragover{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 10%,transparent)}.wk.dragover::after{content:attr(data-drop);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:13px;white-space:nowrap;z-index:5;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .debtOv .tw table{width:100%}
@@ -579,6 +580,9 @@ function render(){
   r.setProperty('--cols',S.cols||4);r.setProperty('--rad',S.radius+'px');r.setProperty('--bw',S.borderW+'px');
   const ff={default:'',system:'"Segoe UI",system-ui,sans-serif',serif:'Georgia,serif',mono:'Consolas,monospace'}[S.font]||'';document.body.style.fontFamily=ff;
   [['--pos',S.posColor],['--neg',S.negColor],['--cardTxt',S.cardText]].forEach(([k,v])=>v?r.setProperty(k,v):r.removeProperty(k));
+  {const bgc=(dark&&S.bg.toLowerCase()==='#f4f2ee')?'#141918':S.bg,lum=h=>{const c=(h||'').replace('#','');if(c.length!==6)return null;const f=i=>{const v=parseInt(c.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(0)+.7152*f(2)+.0722*f(4)},cr=(a,b)=>{const x=lum(a),y=lum(b);if(x==null||y==null)return 99;return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)},L=lum(bgc),lt=L!=null&&L>.179,defM=dark?'#9aa59f':'#6b716d',defT=dark?'#e8ece9':'#1d2320';
+   if(L!=null&&cr(defM,bgc)<4.5)r.setProperty('--pmuted',lt?'#1c211e':'#f5f7f6');else r.removeProperty('--pmuted');
+   if(L!=null&&cr(defT,bgc)<4.5)r.setProperty('--ptext',lt?'#111111':'#ffffff');else r.removeProperty('--ptext')}
   $('header h1').textContent=S.title||'Weekly Budget';document.title=S.title||'Weekly Budget'}
  $('#wv').textContent=S.cardW;$('#av').textContent=S.alpha;
  W=computeWeeks();
@@ -847,8 +851,8 @@ function dataIssues(){const o=[],t=today();
   bk.forEach(a=>{const od=up.filter(x=>x.bank===a.id&&x.d<t),tot=up.filter(x=>x.bank===a.id).reduce((q,x)=>q+x.amt,0);if(od.length&&num(a.balance)<od.reduce((q,x)=>q+x.amt,0))o.push(od.length+' overdue payment(s) from "'+a.name+'" but it only has '+money(num(a.balance))+'. Late fees are possible');else if(tot>num(a.balance)+0.005)o.push('"'+a.name+'" has '+money(num(a.balance))+' but '+money(tot)+' of payments come out in the next 7 days')})}catch(e){}
  {const L=h=>{const c=(h||'').replace('#','');if(c.length!==6)return null;const f=i=>{const v=parseInt(c.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(0)+.7152*f(2)+.0722*f(4)},R=(a,b)=>{const x=L(a),y=L(b);if(x==null||y==null)return 99;return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
   if(S.cardText&&R(S.cardText,S.cardColor)<3&&S.alpha>=60)o.push('Card text color is hard to read on the card color (Settings, Appearance)');
-  if(S.posColor&&R(S.posColor,S.bg)<2.5)o.push('The positive amount color is hard to read on the page background');
-  if(S.negColor&&R(S.negColor,S.bg)<2.5)o.push('The negative amount color is hard to read on the page background')}
+  if(S.posColor&&R(S.posColor,getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||S.cardColor)<2.5)o.push('The positive amount color is hard to read on the cards');
+  if(S.negColor&&R(S.negColor,getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||S.cardColor)<2.5)o.push('The negative amount color is hard to read on the cards')}
  return o}
 function lineChart(pts,color,fmtX){if(pts.length<2)return'';const W0=600,H=130,pad=8,mn=Math.min(...pts.map(p=>p.v),0),mx=Math.max(...pts.map(p=>p.v),1),X=i=>pad+i*(W0-2*pad)/(pts.length-1),Y=v=>H-pad-(v-mn)/(mx-mn||1)*(H-2*pad);
  const lo=pts.reduce((a,p,i)=>p.v<pts[a].v?i:a,0);
