@@ -111,6 +111,7 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
 .debtOv .tw table{width:100%}
 @media print{body.rep>*:not(#rep):not(style){display:none!important}body.rep #rep{display:block;color:#000;background:#fff;font-size:12px}#rep h1{font-size:20px;margin:0 0 6px}#rep h2{font-size:14px;margin:14px 0 4px}#rep table{width:100%;border-collapse:collapse}#rep th,#rep td{border-bottom:1px solid #bbb;padding:3px 6px;text-align:left}#rep .n{text-align:right}#rep .rs{margin:4px 0}}
 @media print{.mcal{min-width:0}.mvw{overflow:visible}#gs,#menuBtn,#menuPop{display:none!important}header,.noprint,.form,.months,.adj,.mv{display:none!important}body{background:#fff;color:#000}main{padding:0}.weeks{grid-template-columns:repeat(2,1fr)}.sec{display:none}#weeks{display:block}.wk{break-inside:avoid;color:#000}}
+.bn>span:first-child{display:block;padding-left:3.7em;text-indent:-3.7em}.dy{display:inline-block;width:3.4em;white-space:nowrap;text-indent:0;font-weight:600}.row.pn{border-top:1px dashed currentColor;margin-top:4px;padding-top:4px}.row.bk{padding-left:10px}
 </style>
 </head>
 <body>
@@ -648,12 +649,25 @@ function renderWeeks(){
   ${w.va?`<div class="row va"><span>VA benefits (${fmt(w.vaDate)})</span><span>+${money(w.va)}</span></div>`:''}
   ${w.extra.map(x=>`<div class="row va"><span>${esc(x.label)}</span><span>+${money(num(x.amount))}</span></div>`).join('')}
   <div class="row t"><span>Expected balance</span><span>${money(w.expected)}</span></div>
-  ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||b.kind==='charge'?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':fmt(b.d)+' - '}${esc(b.name)}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.noncash?'Card charge (not cash)':esc(b.cat)}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class=ba>${money(b.amt)}</span>${b.nodate?'<span></span>':`<span class=mvs><button class=mv data-k="${esc(b.key)}" title="Move to another date" aria-label="Move bill">&harr;</button><button class=mv data-k="${esc(b.key)}" data-amt=1 title="Change this payment amount" aria-label="Change amount">$</button></span>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
+  ${bankRows(w,'exp')}
+  ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||b.kind==='charge'?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':'<b class="dy">'+dayLbl(b.d)+'</b> '}${esc(b.name)}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.noncash?'Card charge (not cash)':esc(b.cat)}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class=ba>${money(b.amt)}</span>${b.nodate?'<span></span>':`<span class=mvs><button class=mv data-k="${esc(b.key)}" title="Move to another date" aria-label="Move bill">&harr;</button><button class=mv data-k="${esc(b.key)}" data-amt=1 title="Change this payment amount" aria-label="Change amount">$</button></span>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
   <div class=row><span>Total bills</span><span class=neg>${money(w.total)}</span></div>
   ${w.paidT>0?`<div class=row><span>Still to pay</span><span>${money(w.total-w.paidT)}</span></div>`:''}
   <div class="row t"><span>Remaining</span><span class="${w.rem<0?'neg':w.rem<num(S.low)?'warn':'pos'}">${money(w.rem)}</span></div>
+  ${bankRows(w,'rem')}${w.rem<0?`<div class="row pn"><span><b>Pay needed</b></span><span class=neg><b>${money(-w.rem)}</b></span></div>`:''}
   <button class="b adj" data-w="${w.wi}">Adjust week</button> <button class="b adj" data-act="qa" data-d="${iso(w.start)}">Add bill</button></div>`}).join(''):'<p class=muted>No weeks here. This month is before your starting week date (Settings).</p>';
 }
+function dayLbl(d){return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+d.getDate()}
+function bankRows(w,mode){const bs=S.accounts.filter(a=>a.type==='bank');if(bs.length<2)return'';
+ const cum={};bs.forEach(b=>cum[b.id]=0);let rows=null;
+ for(const x of W){bs.forEach(b=>{x.bills.forEach(o=>{if(o.bank===b.id&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!S.paid[o.key])cum[b.id]+=o.amt})});
+  if(x===w||x.wi===w.wi){const base=mode==='exp'?w.expected:w.rem;const own={};let oth=0;
+   bs.forEach((b,i)=>{if(i===0)return;let bill=0;
+    // bills assigned to this bank in this week count only for 'rem'
+    if(mode==='rem'||true){ }
+    own[b.id]=num(b.balance)-(cum[b.id]-(mode==='exp'?x.bills.filter(o=>o.bank===b.id&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!S.paid[o.key]).reduce((t,o)=>t+o.amt,0):0));oth+=own[b.id]});
+   own[bs[0].id]=base-oth;rows=bs.map(b=>`<div class="row bk"><span class="note">${esc(b.name||'Account')}</span><span class="note ${own[b.id]<0?'neg':''}">${money(own[b.id])}</span></div>`).join('');break}}
+ return rows||''}
 function renderOverview(){
  const yr=W.filter(w=>wD(w).getFullYear()==S.year);
  if(!yr.length){$('#ovBody').innerHTML='<p class=muted>This year is before your starting week date (Settings).</p>';return}
@@ -1221,7 +1235,7 @@ function splitHome(){const home=$('#home'),T={bal:$('#bal'),debt:$('#debt'),ins:
  kids.forEach((e,i)=>{
   if(e.tagName==='H2'){const t=e.textContent.trim();cur=/^Bills due/.test(t)?'home':/^(Bank accounts|Credit cards|Loans|Pending payments)/.test(t)?'bal':/^Savings goals/.test(t)?'debt':'home'}
   else if(e.classList.contains('tiles')){
-   if(i===0){const keep=[],out=[];e.querySelectorAll(':scope>.tile').forEach(t=>{const l=(t.querySelector('.l')||{}).textContent||'';(/^(Bank accounts|Net)/.test(l.trim())?keep:out).push(t)});
+   if(i===0){const keep=[],out=[];e.querySelectorAll(':scope>.tile').forEach(t=>{const l=(t.querySelector('.l')||{}).textContent||'';(/^(Bank accounts|Net)/.test(t.querySelector('.l')&&l.trim())?keep:out).push(t);if(/^Bank accounts/.test(l.trim())&&!t.querySelector('.bklist')){const bs=S.accounts.filter(x=>x.type==='bank');if(bs.length){const d=document.createElement('div');d.className='bklist';d.style.cssText='margin-top:10px;font-size:13px;border-top:1px solid var(--border,rgba(128,128,128,.3));padding-top:6px';d.innerHTML=bs.map(x=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0"><span>${esc(x.name||'Account')}</span><span class="${num(x.balance)<0?'neg':'pos'}">${money(num(x.balance))}</span></div>`).join('');t.append(d)}}});
     if(out.length){const d=document.createElement('div');d.className='tiles';out.forEach(t=>d.append(t));mv.bal.push(d)}cur='home';return}
    if(/Next paycheck|Unpaid|Lowest/.test(e.textContent)){mv.bal.push(e);return}}
   else if(e.tagName==='DETAILS'){const t=e.dataset.t||'';const k=/^(Planning|Card dates)$/.test(t)?'debt':/^(Projected balance|Spending by category|Net worth)$/.test(t)||e.classList.contains('hd')?'ins':'';if(k){mv[k].push(e);return}}
