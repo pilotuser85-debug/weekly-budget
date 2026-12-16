@@ -17,6 +17,5 @@ contextBridge.exposeInMainWorld('api',{
  syncWrite:t=>ipcRenderer.invoke('sync:write',t),
  syncClear:()=>ipcRenderer.invoke('sync:clear'),
  setReminders:j=>ipcRenderer.invoke('rem:set',j),
- setReminders:j=>ipcRenderer.invoke('rem:set',j),
  savePdf:()=>ipcRenderer.invoke('pdf:save')
 });

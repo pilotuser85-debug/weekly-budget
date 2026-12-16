@@ -66,10 +66,6 @@ let remList=[],remTimers=[];
 function schedRem(){remTimers.forEach(clearTimeout);remTimers=[];const now=Date.now();remList.forEach(r=>{const d=r.t-now;if(d>0&&d<20*864e5)remTimers.push(setTimeout(()=>{try{const n=new Notification({title:r.title,body:r.text,icon:path.join(__dirname,'icon.png')});n.on('click',()=>{if(win){win.show();win.focus()}});n.show()}catch(e){}},d))})}
 ipcMain.handle('rem:set',(e,j)=>{try{remList=JSON.parse(j)}catch(x){remList=[]}schedRem();return true});
 setInterval(schedRem,3*3600*1000);
-let remList=[],remTimers=[];
-function schedRem(){remTimers.forEach(clearTimeout);remTimers=[];const now=Date.now();remList.forEach(r=>{const d=r.t-now;if(d>0&&d<20*864e5)remTimers.push(setTimeout(()=>{try{const n=new Notification({title:r.title,body:r.text,icon:path.join(__dirname,'icon.png')});n.on('click',()=>{if(win){win.show();win.focus()}});n.show()}catch(e){}},d))})}
-ipcMain.handle('rem:set',(e,j)=>{try{remList=JSON.parse(j)}catch(x){remList=[]}schedRem();return true});
-setInterval(schedRem,3*3600*1000);
 ipcMain.handle('pdf:save',async()=>{const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath('documents'),'weekly-budget.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});if(r.canceled||!r.filePath)return null;
  const buf=await win.webContents.printToPDF({landscape:true,printBackground:true,preferCSSPageSize:true});fs.writeFileSync(r.filePath,buf);return r.filePath});
 let upd={state:'idle',msg:''};
