@@ -111,7 +111,9 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
 .debtOv .tw table{width:100%}
 @media print{body.rep>*:not(#rep):not(style){display:none!important}body.rep #rep{display:block;color:#000;background:#fff;font-size:12px}#rep h1{font-size:20px;margin:0 0 6px}#rep h2{font-size:14px;margin:14px 0 4px}#rep table{width:100%;border-collapse:collapse}#rep th,#rep td{border-bottom:1px solid #bbb;padding:3px 6px;text-align:left}#rep .n{text-align:right}#rep .rs{margin:4px 0}}
 @media print{.mcal{min-width:0}.mvw{overflow:visible}#gs,#menuBtn,#menuPop{display:none!important}header,.noprint,.form,.months,.adj,.mv{display:none!important}body{background:#fff;color:#000}main{padding:0}.weeks{grid-template-columns:repeat(2,1fr)}.sec{display:none}#weeks{display:block}.wk{break-inside:avoid;color:#000}}
-.bn>span:first-child{display:block;padding-left:3.7em;text-indent:-3.7em}.dy{display:inline-block;width:3.4em;white-space:nowrap;text-indent:0;font-weight:600}.row.pn{border-top:1px dashed currentColor;margin-top:4px;padding-top:4px}.row.bk{padding-left:10px}
+.bn>span:first-child{display:block;padding-left:3.7em;text-indent:-3.7em}.dy{display:inline-block;width:3.4em;white-space:nowrap;text-indent:0;font-weight:600}.row.pn{margin-top:4px}.row.bk{padding-left:10px}
+#settings.on{display:grid;grid-template-columns:240px minmax(0,1fr);gap:0 20px;align-items:start}#setNav{position:sticky;top:8px}#setNav select{width:100%;margin-top:4px}#setBody details.sd.sdh{display:none}#setBody>details.sd:first-child{margin-top:0}@media(max-width:760px){#settings.on{display:block}#setNav{position:static;margin-bottom:8px}}
+.dd{position:relative;margin-left:auto}.ddp{position:absolute;right:0;top:100%;z-index:30;margin-top:4px;min-width:210px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rad,12px);padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 6px 20px rgba(0,0,0,.18)}.ddp[hidden]{display:none}.ddp .b{text-align:left;width:100%}#weeks .bar{align-items:center}
 </style>
 </head>
 <body>
@@ -128,10 +130,10 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
 <section id="bal" class="sec"></section><section id="debt" class="sec"></section><section id="ins" class="sec"></section>
 
 <section id="weeks" class="sec">
- <div class="bar noprint"><label class="muted">Year <select class="ysel"></select></label>
-  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button><button class="b" id="csvBtn">Export month (CSV)</button><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button></div>
+ <div class="bar noprint"><label class="muted">Year <select class="ysel"></select></label><label class="muted">Month <select id="msel"></select></label>
+  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button>
+  <span class="dd" id="ddWrap"><button class="b" id="ddBtn" aria-haspopup="true" aria-expanded="false">Print and export &#9662;</button><div class="ddp" id="ddPop" hidden><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button><button class="b" id="csvBtn">Export month (CSV)</button></div></span></div>
  <div id="weekAlert"></div>
- <div class="months noprint" id="monthTabs"></div>
  <div class="weeks" id="weekGrid"></div>
  <div id="monthView" style="display:none"></div>
  <p class="muted noprint">Tick a bill when it is paid. In Full month view you can tick payments; switch to Weeks to move a bill or change an amount. Use the arrows to move a bill to another date and the $ button to change one payment amount. Use Adjust week to enter your real balance, change pay, or add extra income.</p>
@@ -174,7 +176,7 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
  <details class="sd" data-t="Bills"><summary>Bills</summary><div class="sdb"><p class="note">Monthly bills repeat on the day of the first due date. Tick Varies for bills whose amount changes each time, such as utilities, and you will be asked to confirm the amount when they come due.</p>
  <div class="form" id="billForm">
   <label>Name<input name="name"></label>
-  <label>Amount<input name="amount" type="number" step="0.01"></label>
+  <label>Amount (negative = income)<input name="amount" type="number" step="0.01"></label>
   <label>Last 4 (acct/card)<input name="last4" maxlength="4" inputmode="numeric" placeholder="optional" style="width:110px"></label>
   <label>Due date<input name="date" type="date"></label>
   <label>Pay from<select name="bank" class="bankSel"></select></label>
@@ -210,7 +212,7 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
 </section>
 
 <section id="settings" class="sec">
-<p class="noprint"><button class="b" id="setAll">Expand all</button> <button class="b" id="setNone">Collapse all</button></p>
+<div id="setNav" class="noprint"><label class="muted">Settings section<select id="setSel"></select></label></div><div id="setBody">
  <details class="sd" data-t="Income"><summary>Income</summary><div class="sdb">
  <div class="form" id="incForm">
   <label>Pay per paycheck<input data-s="pay" type="number" step="0.01"></label>
@@ -311,7 +313,7 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
  <p class="note" id="syncStat"></p></div></div></details>
  <details class="sd" data-t="Save &amp; restore"><summary>Save &amp; restore</summary><div class="sdb">
  <div class="form"><button class="b" id="exp">Export backup</button><button class="b" id="sampleBtn">Load sample data</button><button class="b" id="cleanBtn">Clean up payment history</button><label>Restore from file<input type="file" id="impFile" accept=".json"></label><button class="b" id="reset" style="color:var(--neg)">Clear all data</button></div></div></details>
-</section>
+</div></section>
 </main>
 <script>
 /*STORE*/
@@ -632,8 +634,8 @@ function renderMonthView(ws){
 function renderWeeks(){
  document.querySelectorAll('.ysel').forEach(ys=>{ys.innerHTML=yearList().map(y=>`<option ${y==S.year?'selected':''}>${y}</option>`).join('')});
  const curWi=iso(weekStartOf(today()));
- $('#monthTabs').innerHTML=MN.map((m,i)=>`<button data-m=${i} class="${i==S.month?'on':''}">${m}</button>`).join('');
- $('#monthTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.month=+b.dataset.m;save()});
+ $('#msel').innerHTML=MN.map((m,i)=>`<option value=${i} ${i==S.month?'selected':''}>${m}</option>`).join('');
+ $('#msel').onchange=()=>{S.month=+$('#msel').value;save()};
  const yr=W.filter(w=>wD(w).getFullYear()==S.year);
  const neg=yr.filter(w=>w.rem<0),low=yr.filter(w=>w.rem>=0&&w.rem<num(S.low));
  $('#weekAlert').innerHTML=(neg.length?`<div class="alert red"><b class=neg>${neg.length} week${neg.length>1?'s':''} in ${S.year} go below zero:</b> ${neg.slice(0,8).map(w=>fmt(w.start)).join(', ')}${neg.length>8?', ...':''}</div>`:'')+(low.length&&num(S.low)>0?`<div class="alert"><b class=warn>${low.length} week${low.length>1?'s':''} end below ${money(num(S.low))}:</b> ${low.slice(0,8).map(w=>fmt(w.start)).join(', ')}${low.length>8?', ...':''}</div>`:'');
@@ -650,11 +652,12 @@ function renderWeeks(){
   ${w.extra.map(x=>`<div class="row va"><span>${esc(x.label)}</span><span>+${money(num(x.amount))}</span></div>`).join('')}
   <div class="row t"><span>Expected balance</span><span>${money(w.expected)}</span></div>
   ${bankRows(w,'exp')}
-  ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||b.kind==='charge'?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':'<b class="dy">'+dayLbl(b.d)+'</b> '}${esc(b.name)}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.noncash?'Card charge (not cash)':esc(b.cat)}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class=ba>${money(b.amt)}</span>${b.nodate?'<span></span>':`<span class=mvs><button class=mv data-k="${esc(b.key)}" title="Move to another date" aria-label="Move bill">&harr;</button><button class=mv data-k="${esc(b.key)}" data-amt=1 title="Change this payment amount" aria-label="Change amount">$</button></span>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
-  <div class=row><span>Total bills</span><span class=neg>${money(w.total)}</span></div>
+  ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||b.kind==='charge'?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':'<b class="dy">'+dayLbl(b.d)+'</b> '}${esc(b.name)}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.noncash?'Card charge (not cash)':b.amt<0?'Income':esc(b.cat)}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class="ba${b.amt<0?' pos':''}">${b.amt<0?'+'+money(-b.amt):money(b.amt)}</span>${b.nodate?'<span></span>':`<span class=mvs><button class=mv data-k="${esc(b.key)}" title="Move to another date" aria-label="Move bill">&harr;</button><button class=mv data-k="${esc(b.key)}" data-amt=1 title="Change this payment amount" aria-label="Change amount">$</button></span>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
+  ${(()=>{const pn=r2(w.total-w.prev-w.va-w.extraT);return `<div class="row pn"><span><b>Pay needed</b></span><span class="${pn>0?'neg':'pos'}"><b>${money(pn)}</b></span></div>`})()}
+  <div class=row><span>Total bills</span><span class="${w.total<0?'pos':'neg'}">${money(w.total)}</span></div>
   ${w.paidT>0?`<div class=row><span>Still to pay</span><span>${money(w.total-w.paidT)}</span></div>`:''}
   <div class="row t"><span>Remaining</span><span class="${w.rem<0?'neg':w.rem<num(S.low)?'warn':'pos'}">${money(w.rem)}</span></div>
-  ${bankRows(w,'rem')}${w.rem<0?`<div class="row pn"><span><b>Pay needed</b></span><span class=neg><b>${money(-w.rem)}</b></span></div>`:''}
+  ${bankRows(w,'rem')}
   <button class="b adj" data-w="${w.wi}">Adjust week</button> <button class="b adj" data-act="qa" data-d="${iso(w.start)}">Add bill</button></div>`}).join(''):'<p class=muted>No weeks here. This month is before your starting week date (Settings).</p>';
 }
 function dayLbl(d){return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+d.getDate()}
@@ -716,7 +719,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(arr==='accounts'&&k==='balance'&&x.type==='loan'){if(v!==''&&num(v)<=0)x.paidOff=iso(today());else delete x.paidOff}
   save()}
  else if(t.classList.contains('pk')){togglePaid(t.dataset.k,t.checked);toast(t.checked?'Marked paid':'Unmarked',undo)}
- else if(t.classList.contains('ysel')){S.year=+t.value;save()}
+ else if(t.classList.contains('ysel')){S.year=+t.value;{const ms=W.filter(w=>w.start.getFullYear()==S.year||wD(w).getFullYear()==S.year).map(w=>wD(w)).filter(d=>d.getFullYear()==S.year).map(d=>d.getMonth());S.month=ms.length?Math.min(...ms):0;if(S.year===new Date().getFullYear()&&ms.includes(new Date().getMonth()))S.month=new Date().getMonth()}save()}
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.classList.contains('del')){const arr=b.dataset.arr,x=S[arr].find(i=>i.id===b.dataset.id);if(!x)return;
@@ -816,7 +819,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setM(false)});
 $('#menuSettings').onclick=()=>showSec('settings');
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList||!d.classList.contains('sd'))return;if(!!S.setOpen[d.dataset.t]!==d.open||S.setOpen[d.dataset.t]===undefined){S.setOpen[d.dataset.t]=d.open;persist()}},true);
 $('#mgAll').onclick=()=>{document.querySelectorAll('#manage details.sd').forEach(d=>d.open=true)};$('#mgNone').onclick=()=>{document.querySelectorAll('#manage details.sd').forEach(d=>d.open=false)};
-$('#setAll').onclick=()=>{document.querySelectorAll('details.sd').forEach(d=>d.open=true)};$('#setNone').onclick=()=>{document.querySelectorAll('details.sd').forEach(d=>d.open=false)};
+
 $('#qaBtn').onclick=()=>quickAdd();$('#pasteBtn').onclick=pasteRows;$('#copyBtn').onclick=copyMonth;$('#sinkBtn').onclick=sinking;$('#raiseBtn').onclick=raise;$('#wizBtn').onclick=wizard;$('#bulkBtn').onclick=bulkEdit;
 $('#pdfBtn').onclick=async()=>{if(window.api&&window.api.savePdf){const r=await window.api.savePdf();if(r)toast('Saved PDF')}};
 $('#addSp').onclick=()=>{const f=$('#spForm');const v={date:f.date.value||iso(today()),amount:f.amount.value,cat:f.cat.value,note:f.note.value,freq:f.freq.value};if(!num(v.amount))return toast('Enter an amount');S.spendLog.push(Object.assign({id:uid()},v));f.amount.value='';f.note.value='';save()};
@@ -1243,6 +1246,17 @@ function splitHome(){const home=$('#home'),T={bal:$('#bal'),debt:$('#debt'),ins:
  Object.keys(mv).forEach(k=>{const p=document.createElement('p');p.className='muted';p.textContent=intro[k];T[k].append(p);mv[k].forEach(e=>T[k].append(e));if(mv[k].length===0){const q=document.createElement('p');q.className='note';q.textContent='Nothing to show here yet.';T[k].append(q)}});
  if(!home.querySelector('.bdl')){const n=document.createElement('p');n.className='muted';n.textContent='No bills in this range.';home.append(n)}}
 {const _rm2=renderMore;renderMore=function(){_rm2.apply(this,arguments);try{splitHome()}catch(e){console.error(e)}}}
+
+function setupSettings(){const body=$('#setBody'),sel=$('#setSel');if(!body||!sel)return;
+ const ds=[...body.querySelectorAll('details.sd')].filter(d=>!d.hidden&&!d.closest('[hidden]')&&!d.closest('[style*="display:none"],[style*="display: none"]'));
+ if(!window.__setSel||!ds.some(d=>d.dataset.t===window.__setSel))window.__setSel='Income';
+ const sig=ds.map(d=>d.dataset.t).join('|');if(sel.dataset.sig!==sig){sel.innerHTML=ds.map(d=>`<option value="${esc(d.dataset.t)}">${esc(d.querySelector('summary').textContent)}</option>`).join('');sel.dataset.sig=sig}
+ sel.value=window.__setSel;
+ body.querySelectorAll('details.sd').forEach(d=>{const on=d.dataset.t===window.__setSel;d.classList.toggle('sdh',!on);if(on){d.open=true;d.querySelector('summary').style.pointerEvents='none'}})}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='setSel'){window.__setSel=e.target.value;setupSettings()}});
+{const _rm3=renderMore;renderMore=function(){_rm3.apply(this,arguments);try{setupSettings()}catch(e){console.error(e)}}}
+const _ddb=()=>{const p=$('#ddPop'),b=$('#ddBtn');return[p,b]};
+document.addEventListener('click',e=>{const [p,b]=_ddb();if(!p)return;if(e.target.closest('#ddBtn')){p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden))}else if(!p.hidden){p.hidden=true;b.setAttribute('aria-expanded','false')}});
 </script>
 </body>
 </html>
