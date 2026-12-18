@@ -393,7 +393,7 @@ function rawOcc(a,b){
  const out=[];
  S.spendLog.forEach(sp=>{if(!sp.date||!num(sp.amount))return;const s0=pd(sp.date),f=sp.freq||'none',mk=d=>out.push({src:'s'+sp.id,name:sp.note||('Spending: '+(sp.cat||'Other')),amt:num(sp.amount),d,cat:sp.cat||'Other',kind:'spend',last4:'',item:sp,field:'amount',bank:''});
   if(f==='none'){if(s0>=a&&s0<b)mk(s0)}
-  else if(f==='monthly'){for(let i=0;i<600;i++){const d=new Date(s0.getFullYear(),s0.getMonth()+i,Math.min(s0.getDate(),dim(s0.getFullYear(),(s0.getMonth()+i)%12)));if(d>=b)break;if(d>=a)mk(d)}}
+  else if(f==='monthly'){for(let i=0;i<600;i++){const mm=s0.getMonth()+i,d=new Date(s0.getFullYear(),mm,Math.min(s0.getDate(),dim(s0.getFullYear()+Math.floor(mm/12),mm%12)));if(d>=b)break;if(d>=a)mk(d)}}
   else{const st=f==='weekly'?7:14;let d=new Date(s0);if(d<a)d=addD(d,Math.floor((a-d)/864e5/st)*st);for(;d<b;d=addD(d,st))if(d>=a&&d>=s0)mk(d)}})
  const monthly=(src,name,amt,day,sD,eD,x)=>{let y=a.getFullYear(),m=a.getMonth();while(new Date(y,m,1)<b){const d=new Date(y,m,Math.min(day,dim(y,m)));if(d>=a&&d<b&&(!sD||d>=sD)&&(!eD||d<=eD))out.push(Object.assign({src,name,amt,d},x));m++;if(m>11){m=0;y++}}};
  S.bills.forEach(bl=>{if(!bl.date)return;const s=pd(bl.date),e=bl.endDate?pd(bl.endDate):null,amt=num(bl.amount),x={cat:bl.cat||'Other',kind:'bill',last4:bl.last4||'',item:bl,field:'amount',bank:bl.bank||''},src='b'+bl.id;
