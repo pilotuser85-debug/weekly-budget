@@ -311,7 +311,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
  <details class="sd" data-t="This phone" id="phoneSec" hidden><summary>This phone</summary><div class="sdb">
  <p class="note">Bill reminders use the Notify me about bills option under Reminders. Android asks permission the first time.</p>
  <div class="form"><label class="ck"><input type="checkbox" id="phBio"> Require fingerprint, face or screen lock to open the app (also hides the app in the recent apps list)</label></div>
- <p class="note" id="phNote"></p></div></details>
+ <p class="note" id="phNote"></p>
+ <h3 style="margin:14px 0 6px;font-size:15px">App update</h3><div class="form"><button class="b" id="phUpd">Check for updates</button><button class="b" id="phUpdGo" hidden>Install update</button></div><p class="note" id="phUpdNote"></p><p class="note">Updates come from the Weekly Budget page on GitHub. This is the only time the app uses the internet.</p></div></details>
  <details class="sd" data-t="Sync between devices"><summary>Sync between devices</summary><div class="sdb">
  <p class="note" id="syncNA" hidden>Sync is available in the Windows and Android apps.</p>
  <div id="syncMain"><p class="note">Keeps this device and your other devices the same through one encrypted file in your Google Drive. The file is locked with your sync password on this device before it is saved, so Google cannot read it. Use the same password on every device. If you forget it, the file cannot be opened.</p>
@@ -1101,6 +1102,17 @@ function pushReminders(){pushWidget();const andr=!!(window.AndroidBridge&&Androi
   out.push({t:new Date(d.getFullYear(),d.getMonth(),d.getDate(),8,0,0).getTime(),keys:on.map(o=>o.key),title:on.length?on.length+' bill'+(on.length>1?'s':'')+' due today':nx.length+' bill'+(nx.length>1?'s':'')+' due tomorrow',text:txt.trim()})}
  send(JSON.stringify(out))}
 function updatePhoneUI(){const sec=$('#phoneSec');if(!sec)return;const ok=!!(window.AndroidBridge&&AndroidBridge.bioAvail);sec.hidden=!ok;if(!ok)return;const av=AndroidBridge.bioAvail();$('#phBio').disabled=!av;$('#phBio').checked=av&&AndroidBridge.bioGet();$('#phNote').textContent=av?'':'Set a screen lock on this phone first (Android Settings, Security) to use this.'}
+if(window.AndroidBridge&&AndroidBridge.updateCheck&&!window.__bg){let upd=null;const note=$('#phUpdNote'),go=$('#phUpdGo');
+ note.textContent='Installed version '+AndroidBridge.appVersion()+'.';
+ window.__updRes=r=>{upd=r;go.hidden=true;go.disabled=false;if(r.err){note.textContent=r.err;return}
+  if(r.newer){note.textContent='Version '+r.latest+' is available. You have '+r.cur+'.';go.hidden=false;go.textContent='Download and install '+r.latest;if(!window.__updManual)toast('Update '+r.latest+' is available. See Settings, This phone.')}
+  else note.textContent='You have the latest version ('+r.cur+').';
+  S.updChecked=iso(today());persist()};
+ window.__updProg=p=>{note.textContent=p<100?'Downloading... '+p+'%':'Download finished. Confirm the install on the next screen.';if(p>=100)go.disabled=false};
+ window.__updErr=m=>{note.textContent=m;go.disabled=false};
+ $('#phUpd').onclick=()=>{window.__updManual=1;note.textContent='Checking...';AndroidBridge.updateCheck()};
+ go.onclick=()=>{if(!upd||!upd.url)return;go.disabled=true;note.textContent='Downloading... 0%';AndroidBridge.updateInstall(upd.url)};
+ setTimeout(()=>{if(S.updChecked!==iso(today()))AndroidBridge.updateCheck()},6000)}
 function schedSync(){clearTimeout(syncTm);if(!SY.avail()||!sstore.get().pw)return;syncTm=setTimeout(()=>syncNow(false),8000)}
 const fmtT=t=>t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
 async function syncNow(manual){
