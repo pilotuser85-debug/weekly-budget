@@ -846,7 +846,7 @@ $('#mgAll').onclick=()=>{document.querySelectorAll('#manage details.sd').forEach
 
 $('#qaBtn').onclick=()=>quickAdd();$('#pasteBtn').onclick=pasteRows;$('#copyBtn').onclick=copyMonth;$('#sinkBtn').onclick=sinking;$('#raiseBtn').onclick=raise;$('#wizBtn').onclick=wizard;$('#bulkBtn').onclick=bulkEdit;
 $('#pdfBtn').onclick=async()=>{if(window.api&&window.api.savePdf){const r=await window.api.savePdf();if(r)toast('Saved PDF')}};
-$('#addSp').onclick=()=>{const f=$('#spForm');const v={date:f.date.value||iso(today()),amount:f.amount.value,cat:f.cat.value,note:f.note.value,freq:f.freq.value};if(!num(v.amount))return toast('Enter an amount');S.spendLog.push(Object.assign({id:uid()},v));f.amount.value='';f.note.value='';save()};
+$('#addSp').onclick=()=>{const f=$('#spForm'),g=n=>f.querySelector('[name='+n+']');const v={date:g('date').value||iso(today()),amount:g('amount').value,cat:g('cat').value,note:g('note').value,freq:g('freq').value};if(!num(v.amount))return toast('Enter an amount');S.spendLog.push(Object.assign({id:uid()},v));g('amount').value='';g('note').value='';save();toast('Added to spending log.')};
 function gsRun(go){const q=$('#gs').value.trim().toLowerCase();document.querySelectorAll('#manage .hl').forEach(x=>x.classList.remove('hl'));if(!q)return 0;
  const rows=[...document.querySelectorAll('#manage tr')].filter(tr=>{const n=tr.querySelector('input[data-k=name]');return n&&n.value.toLowerCase().includes(q)});
  rows.forEach(r=>{r.classList.add('hl');const d=r.closest('details');if(d&&!d.open)d.open=true});
@@ -1309,7 +1309,7 @@ function styleTables(){const M={'name':'c-name','last 4':'c-l4','balance':'c-mon
   cl.forEach((c,i)=>{if(!MIN[c])return;if(!tbl)return;let mx=MIN[c];[...t.rows].forEach(r=>{const x=r.cells[i];const inp=x&&x.querySelector('input:not([type=checkbox])');if(!inp)return;const cs=getComputedStyle(inp);cv.font=cs.font||(cs.fontSize+' '+cs.fontFamily);const w=cv.measureText(c==='c-ws'&&!(parseFloat(inp.value)>0)?'0':String(inp.value||inp.placeholder||'')+'00').width+parseFloat(cs.paddingLeft||0)+parseFloat(cs.paddingRight||0)+parseFloat(cs.borderLeftWidth||0)*2+10;mx=Math.max(mx,Math.ceil(w))});const w=mx+'px';[...t.rows].forEach(r=>{const x=r.cells[i];if(!x||x.colSpan>1)return;x.style.width=w;x.style.minWidth=w;const inp=x.querySelector('input:not([type=checkbox])');if(inp){inp.style.width='100%';inp.style.boxSizing='border-box'}})})})}
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.closest&&t.closest('#manage td.c-money,#manage td.c-ws,#manage td.c-apr,#manage td.c-day,#manage td.c-l4')){clearTimeout(window.__mwT);window.__mwT=setTimeout(()=>{styleTables();fitManage()},250)}});
 {const _rm6=renderMore;renderMore=function(){_rm6.apply(this,arguments);try{styleTables()}catch(e){console.error(e)}}}
-let _fitRaf=0;function fitManage(){cancelAnimationFrame(_fitRaf);_fitRaf=requestAnimationFrame(()=>{const m=document.getElementById('manage');if(!m)return;
+let _fitRaf=0;function fitManage(){cancelAnimationFrame(_fitRaf);_fitRaf=requestAnimationFrame(()=>{const _y=scrollY;if(_y>0)setTimeout(()=>{if(Math.abs(scrollY-_y)>2)scrollTo(0,_y)},0);const m=document.getElementById('manage');if(!m)return;
  const mn=document.querySelector('main');const reset=()=>{m.style.zoom='';m.style.gridTemplateColumns='';if(mn)mn.style.maxWidth=''};if(mn)mn.style.maxWidth=m.classList.contains('on')&&innerWidth>=1000?'none':'';
  if(!m.classList.contains('on')||innerWidth<1000){reset();return}
  const fits=()=>document.documentElement.scrollHeight<=innerHeight+1;let ok=false;
