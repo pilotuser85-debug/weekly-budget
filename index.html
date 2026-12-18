@@ -1323,6 +1323,8 @@ addEventListener('resize',fitManage);document.addEventListener('toggle',e=>{if(e
 {const g=$('#gs'),w=$('#gsw');const upd=()=>w.classList.toggle('hasv',!!g.value);g.addEventListener('input',upd);
  const clr=()=>{g.value='';upd();g.dispatchEvent(new Event('input'));g.focus()};$('#gsx').onmousedown=e=>e.preventDefault();$('#gsx').onclick=clr;
  g.addEventListener('keydown',e=>{if(e.key==='Escape'&&g.value){clr()}})}
+// the first render at startup ran before the page wrappers above existed; run it again
+setTimeout(()=>{try{if(typeof render==='function')render()}catch(e){console.error(e)}},0);
 </script>
 </body>
 </html>
