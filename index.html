@@ -784,6 +784,13 @@ function simPlan(extra,mode){let ds=S.accounts.filter(a=>a.type!=='bank'&&num(a.
   ds=ds.filter(d=>{if(d.b<=0.005){order.push(d.name);return false}return true});
   if(mo>=600)break}
  return{mo,tot,left:ds.length,order}}
+function payoffOrder(){const src=S.accounts.filter(a=>a.type!=='bank'&&num(a.balance)>0.005);if(!src.some(a=>num(a.apr)>0))return null;
+ const run=mode=>{let ds=src.map(a=>({id:a.id,name:a.name,apr:num(a.apr),b0:num(a.balance),b:num(a.balance),r:num(a.apr)/1200,m:num(a.payment)*mEq(a),pay:num(a.payment),int:0,done:0}));const fin=[];let tot=0,mo=0;
+  while(ds.length&&mo<600){mo++;let pool=0;ds.forEach(d=>{const i=d.b*d.r;tot+=i;d.int+=i;d.b+=i;const p=Math.min(d.b,d.m);d.b-=p;if(mode!=='min'&&d.b<=0.005)pool+=d.m-p});
+   if(mode!=='min'){const t=ds.filter(d=>d.b>0.005).sort((x,y)=>mode==='snow'?x.b-y.b:y.r-x.r||x.b-y.b);for(const d of t){if(pool<=0)break;const p=Math.min(d.b,pool);d.b-=p;pool-=p}}
+   ds=ds.filter(d=>{if(d.b<=0.005){d.done=mo;fin.push(d);return false}return true})}
+  ds.forEach(d=>{d.done=0;fin.push(d)});return{mo,tot,left:ds.length,fin}};
+ return{aval:run('aval'),snow:run('snow'),min:run('min')}}
 async function planner(extra,mode){
  for(;;){const mins=simPlan(0,'min'),pl=simPlan(extra,mode);if(!mins)return toast('No balances to plan');
   const f=r=>r.left?'more than 50 years':new Date(today().getFullYear(),today().getMonth()+r.mo,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
@@ -808,6 +815,11 @@ function renderExtras(){
  if(warn.length)h+=`<div class="tile" style="margin:10px 0;border-color:var(--warn,#c80)"><b>Low balance ahead</b><div class=note>`+warn.map(w=>{const big=w.bills.filter(b=>!b.noncash).sort((a,b)=>b.amt-a.amt)[0];return `Week of ${fmt(w.start)}: ${money(w.rem)}${big?' (largest bill: '+esc(big.name)+' '+money(big.amt)+')':''}`}).join('<br>')+`</div></div>`;
  const debts=S.accounts.filter(a=>a.type!=='bank'&&num(a.balance)>0&&num(a.apr)),int=debts.reduce((s,a)=>s+num(a.balance)*num(a.apr)/1200,0);
  h+=sect('Planning','Planning',`<div class="tiles"><div class="tile"><div class="l">Est. interest per month</div><div class="v neg">${money(int)}</div><div class="note">${debts.map(a=>esc(a.name)+' '+money(num(a.balance)*num(a.apr)/1200)).join(', ')||'No interest-bearing balances'}</div></div></div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" data-act="plan">Payoff planner</button><button class="b" data-act="recon">Reconcile balance</button></p>`);
+ {const po=payoffOrder();if(po){const f=m=>new Date(t.getFullYear(),t.getMonth()+m,1).toLocaleDateString(undefined,{month:'short',year:'numeric'});const av=po.aval,mn=po.min,sn=po.snow;
+  const rows=av.fin.map((d,i)=>`<tr><td>${i+1}</td><td>${esc(d.name)}</td><td class=n>${d.apr?d.apr+'%':'-'}</td><td class=n>${money(d.b0)}</td><td class=n>${d.pay?money(d.pay):'<span class=neg>none</span>'}</td><td>${d.done?f(d.done):'Not paid off'}</td><td class=n>${money(d.int)}</td></tr>`).join('');
+  const first=av.fin[0],noPay=av.fin.filter(d=>!d.pay);
+  h+=sect('Payoff order','Fastest payoff order',`<p class="note">Interest rates are entered, so here is the quickest order: pay the minimum on every debt and put all extra money on the highest rate first. When a debt is paid off, its payment rolls into the next one.</p><div class="tw"><table class="cmp"><tr><th>Order</th><th>Debt</th><th class=n>APR</th><th class=n>Balance</th><th class=n>Payment</th><th>Paid off</th><th class=n>Interest</th></tr>${rows}</table></div><div class="tiles"><div class="tile"><div class="l">Debt free</div><div class="v">${av.left?'50+ years':f(av.mo)}</div><div class="note">${mn.left?'Minimums alone never finish':'Minimums only: '+f(mn.mo)}</div></div><div class="tile"><div class="l">Total interest</div><div class="v neg">${money(av.tot)}</div><div class="note">${mn.left?'':'Saves '+money(Math.max(0,mn.tot-av.tot))+' vs minimums only'}${sn.tot-av.tot>=1?'. Snowball would cost '+money(sn.tot-av.tot)+' more':''}</div></div></div>${first&&first.apr?`<p><b>Put any extra money on ${esc(first.name)} first</b> (${first.apr}% APR).</p>`:''}${noPay.length?`<p class="note">Enter a monthly payment for ${noPay.map(d=>esc(d.name)).join(', ')} to include it in the plan.</p>`:''}<p><button class="b" data-act="plan">Try extra money per month</button></p>`)}}
+
  const caps=Object.entries(S.caps).filter(([,v])=>num(v)>0);
  if(caps.length){const u=capUsed(t.getFullYear(),t.getMonth());h+=sect('Monthly limits',MN[t.getMonth()]+' limits','<div class="tiles">'+caps.map(([c,v])=>{const x=u[c]||0,p=Math.min(100,x/num(v)*100);return `<div class="tile"><div class="l">${esc(c)}</div><div class="v ${x>num(v)?'neg':''}">${money(x)}</div><div class="note">of ${money(num(v))}${x>num(v)?' - over limit':''}</div><div class="prog"><i style="width:${p}%"></i></div></div>`}).join('')+'</div>')}
  const ph=Object.entries(S.paid).filter(([,v])=>v.d).sort((a,b)=>a[1].d<b[1].d?1:-1).slice(0,300);
@@ -827,7 +839,7 @@ function wkNote(w){const t=today();if(w.end<t)return'';let h='';
  return h}
 function renderMisc(){
  if(!S.openV2){['Planning','Projected balance','Spending by category','Net worth','Card dates','Monthly limits'].forEach(k=>delete S.setOpen[k]);S.openV2=1}
- document.querySelectorAll('details.sd').forEach(d=>{const t=d.dataset.t,want=S.setOpen[t]===undefined?(d.closest('#manage')?true:['Income','Bills due','Planning','Projected balance','Spending by category','Net worth','Card dates','Monthly limits'].includes(t)):!!S.setOpen[t];if(d.open!==want)d.open=want});
+ document.querySelectorAll('details.sd').forEach(d=>{const t=d.dataset.t,want=S.setOpen[t]===undefined?(d.closest('#manage')?true:['Income','Bills due','Planning','Payoff order','Projected balance','Spending by category','Net worth','Card dates','Monthly limits'].includes(t)):!!S.setOpen[t];if(d.open!==want)d.open=want});
  document.body.style.zoom=(num(S.fontScale)||100)/100;document.body.classList.toggle('hc',!!S.hc);
  $('#capGrid').innerHTML=CATS.map(c=>`<label>${c}<input class="capIn" data-c="${c}" type="number" step="1" value="${S.caps[c]||''}"></label>`).join('');
  $('#spCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
@@ -1283,7 +1295,7 @@ function splitHome(){const home=$('#home'),T={bal:$('#bal'),debt:$('#debt'),ins:
    if(i===0){const keep=[],out=[];e.querySelectorAll(':scope>.tile').forEach(t=>{const l=(t.querySelector('.l')||{}).textContent||'';if(/^Bank accounts/.test(l.trim())&&!t.querySelector('.bklist'))out.push(t.cloneNode(true));(/^(Bank accounts|Net)/.test(t.querySelector('.l')&&l.trim())?keep:out).push(t);if(/^Bank accounts/.test(l.trim())&&!t.querySelector('.bklist')){const bs=S.accounts.filter(x=>x.type==='bank');if(bs.length){const d=document.createElement('div');d.className='bklist';d.style.cssText='margin-top:10px;font-size:13px;border-top:1px solid var(--border,rgba(128,128,128,.3));padding-top:6px';d.innerHTML=bs.map(x=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0"><span>${esc(x.name||'Account')}</span><span class="${num(x.balance)<0?'neg':'pos'}">${money(num(x.balance))}</span></div>`).join('');t.append(d)}}});
     if(out.length){const d=document.createElement('div');d.className='tiles';out.forEach(t=>d.append(t));mv.bal.push(d)}cur='home';return}
    if(/Next paycheck|Unpaid|Lowest/.test(e.textContent)){mv.bal.push(e);return}}
-  else if(e.tagName==='DETAILS'){const t=e.dataset.t||'';const k=/^(Planning|Card dates)$/.test(t)?'debt':/^(Projected balance|Spending by category|Net worth)$/.test(t)||e.classList.contains('hd')?'ins':'';if(k){mv[k].push(e);return}}
+  else if(e.tagName==='DETAILS'){const t=e.dataset.t||'';const k=/^(Planning|Payoff order|Card dates)$/.test(t)?'debt':/^(Projected balance|Spending by category|Net worth)$/.test(t)||e.classList.contains('hd')?'ins':'';if(k){mv[k].push(e);return}}
   if(cur!=='home'&&mv[cur])mv[cur].push(e)});
  Object.keys(mv).forEach(k=>{const p=document.createElement('p');p.className='muted';p.textContent=intro[k];T[k].append(p);mv[k].forEach(e=>T[k].append(e));if(mv[k].length===0){const q=document.createElement('p');q.className='note';q.textContent='Nothing to show here yet.';T[k].append(q)}});
  if(!home.querySelector('.bdl')){const n=document.createElement('p');n.className='muted';n.textContent='No bills in this range.';home.append(n)}}
