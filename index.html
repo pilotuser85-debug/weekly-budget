@@ -123,6 +123,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 #manage .cmp .c-name{width:170px}#manage .cmp .c-l4{width:76px}#manage .cmp .c-money{width:100px}#manage .cmp .c-ws{width:54px}#manage .cmp th.c-ws{white-space:normal;line-height:1.15}#manage .cmp .c-apr{width:80px}#manage .cmp .c-day{width:62px}#manage .cmp .c-sel{width:146px}#manage .cmp .c-date{width:150px}#manage .cmp .c-pay{width:170px}#manage .cmp .c-chk{width:64px}#manage .cmp .c-cat{width:140px}#manage .cmp .c-act{width:120px}#manage .cmp td{overflow:hidden}#manage .cmp td.fq{display:table-cell}#manage .cmp td.fq>*{display:block;margin-top:3px}#manage .cmp td.fq>*:first-child{margin-top:0}
 #manage .cmp td>input[type=checkbox]{width:20px!important;height:20px!important;min-width:0!important;min-height:0}
 .gsw{position:relative;display:inline-flex;align-items:center}#gsx{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:50%;min-height:0!important;height:26px;width:26px}#gsx:hover{background:rgba(128,128,128,.2);color:var(--text)}.gsw.hasv #gsx{display:block}#gs{padding-right:30px}@media(max-width:700px),(max-width:1000px) and (pointer:coarse){body:not(.gsopen) .gsw{display:none}body.gsopen .gsw.hasv #gsx{position:fixed;right:22px;top:62px;transform:none;z-index:31}}
+@keyframes wkflash{0%,60%{outline:3px solid var(--accent,#1f6e5a);outline-offset:2px}100%{outline:3px solid transparent;outline-offset:2px}}.wk.flash{animation:wkflash 1.8s ease-out}
 </style>
 </head>
 <body>
@@ -756,7 +757,7 @@ document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const 
  const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}});
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#lockBtn').onclick=lockNow;
 $('#vWeeks').onclick=()=>{S.view='weeks';save()};$('#vMonth').onclick=()=>{S.view='month';save()};
-$('#todayBtn').onclick=()=>{if(goToday(true))save()};
+$('#todayBtn').onclick=()=>{if(!goToday(true))return;save();setTimeout(()=>{const c=document.querySelector('#weeks .wk.cur')||document.querySelector('.wk.cur');if(!c){toast('This week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800)},80)};
 $('#pwSet').onclick=setPassword;$('#pwOff').onclick=removePassword;
 const formObj=f=>Object.fromEntries([...f.querySelectorAll('[name]')].map(e=>[e.name,e.name==='last4'?e.value.replace(/\D/g,'').slice(0,4):e.value]));
 const clearForm=f=>f.querySelectorAll('input').forEach(i=>i.value='');
