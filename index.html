@@ -382,8 +382,7 @@ function dialog({title,body,ok='Save',cancel='Cancel',extra=[]}){return new Prom
 const confirmBox=(msg,ok='Delete')=>dialog({title:'Please confirm',body:'<p>'+esc(msg)+'</p>',ok}).then(r=>!!(r&&r.ok));
 
 /* ---------- navigation ---------- */
-function showSec(id){if(id==='weeks'&&!window._sc){window._sc=1;setTimeout(()=>{const c=document.querySelector('.wk.cur');if(c)c.scrollIntoView({block:'center'})},60)}
- document.querySelectorAll('nav button,.sec').forEach(e=>e.classList.remove('on'));document.querySelector(`nav button[data-s=${id}]`).classList.add('on');$('#'+id).classList.add('on')}
+function showSec(id){ document.querySelectorAll('nav button,.sec').forEach(e=>e.classList.remove('on'));document.querySelector(`nav button[data-s=${id}]`).classList.add('on');$('#'+id).classList.add('on');scrollTo(0,0);requestAnimationFrame(()=>scrollTo(0,0))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showSec(b.dataset.s));
 
 /* ---------- occurrences (bills, card/loan payments) ---------- */
