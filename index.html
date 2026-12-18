@@ -42,7 +42,7 @@ button.x{border:0;background:none;color:var(--neg);cursor:pointer;font-size:18px
 .wk::before{content:"";position:absolute;inset:0;background:var(--cardColor);opacity:var(--cardAlpha);z-index:-1}
 .wk.low{border:2px solid var(--warn)}.wk.over{border:2px solid var(--neg)}
 .wk h3{margin:0 0 2px;font-size:15px;display:flex;justify-content:space-between;gap:6px;align-items:center}.wk .d{color:var(--muted);font-size:12px;margin-bottom:10px}
-.badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--neg);color:#fff}.badge.w{background:var(--warn)}.badge.ok{background:var(--pos,#2e7d4f)}.cm td{background:color-mix(in srgb,var(--accent) 14%,transparent)}.tg{font-size:11px;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:9px;background:var(--accent);color:#fff}.tg.lo{background:var(--warn)}tr.ended{opacity:.5}#bal .tw,#debt .tw{max-width:980px}tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--accent) 10%,transparent)}tr.grp td{font-weight:700;text-align:left!important;padding-top:12px;background:transparent;border-bottom:2px solid var(--accent)}#fabd{position:fixed;right:22px;bottom:22px;width:52px;height:52px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:30px;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:45;padding:0;cursor:pointer}@media print{#fabd{display:none}}
+.badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--neg);color:#fff}.badge.w{background:var(--warn)}.badge.ok{background:var(--pos,#2e7d4f)}.cm td{background:color-mix(in srgb,var(--accent) 14%,transparent)}.tg{font-size:11px;font-weight:700;margin-left:6px;padding:1px 6px;border-radius:9px;background:var(--accent);color:#fff}.tg.lo{background:var(--warn)}tr.ended{opacity:.5}#bal .tw,#debt .tw{max-width:980px}tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--accent) 10%,transparent)}tr.grp td{font-weight:700;text-align:left!important;padding-top:12px;background:transparent;border-bottom:2px solid var(--accent)}main{padding-bottom:96px}#fabd{position:fixed;right:22px;bottom:22px;width:52px;height:52px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:30px;line-height:1;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:45;padding:0;cursor:pointer}@media print{#fabd{display:none}}
 .row{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;font-variant-numeric:tabular-nums;gap:8px}
 .row.t{border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-weight:700}
 .bills{margin:8px 0;padding:8px 0;border-top:1px dashed var(--border)}
@@ -72,7 +72,7 @@ button.x{border:0;background:none;color:var(--neg);cursor:pointer;font-size:18px
 .mf{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--accent);color:#fff;padding:10px 16px;border-radius:8px;z-index:300}
 header .b:disabled{opacity:.4;cursor:default}
-.wk.cur{box-shadow:0 0 0 3px var(--accent)}.curtag{font-size:11px;font-weight:700;color:var(--accent);margin-left:6px}
+.wk.cur{box-shadow:0 0 0 3px var(--accent)}.curtag{font-size:11px;font-weight:700;color:var(--accent);margin-left:6px;white-space:nowrap;display:inline-block}.wk h3{flex-wrap:nowrap}.wk h3>span:first-child{white-space:nowrap}
 .chart{width:100%;height:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 .rem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;font-size:14px;flex-wrap:wrap}
 #lockScr{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center}
@@ -221,7 +221,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 </section>
 
 <section id="settings" class="sec">
-<div id="setNav" class="noprint"><label class="muted">Settings section<select id="setSel"></select></label> <input id="setQ" placeholder="Find a setting" aria-label="Find a setting" style="margin-left:10px;width:160px"></div><div id="setBody">
+<div id="setNav" class="noprint"><label class="muted">Settings section<select id="setSel"></select></label> <input id="setQ" placeholder="Find a setting" aria-label="Find a setting" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0"></div><div id="setBody">
  <details class="sd" data-t="Income"><summary>Income</summary><div class="sdb">
  <div class="form" id="incForm">
   <label>Pay per paycheck<input data-s="pay" type="number" step="0.01"></label>
@@ -660,7 +660,7 @@ function renderWeeks(){
  $('#weekGrid').style.display=S.view==='month'?'none':'';$('#monthView').style.display=S.view==='month'?'':'none';
  if(S.view==='month')renderMonthView(ws);
  ws.forEach(w=>w.bills.forEach(b=>OCC[b.key]=b));
- $('#weekGrid').innerHTML=ws.length?ws.map(w=>{const cls=w.rem<0?'over':w.rem<num(S.low)?'low':'';return `<div class="wk ${cls}${w.wi===curWi?' cur':''}" data-wi="${w.wi}"><h3><span>Week of ${fmt(w.start)}${w.wi===curWi?' <span class=curtag>This week</span>':''}</span>${w.rem<0?'<span class=badge>Over budget</span>':cls?'<span class="badge w">Low</span>':w.end>=today()?'<span class="badge ok">Covered</span>':''}</h3><div class=d>${fmt(w.start)} - ${fmt(w.end)}, ${w.end.getFullYear()}</div>
+ $('#weekGrid').innerHTML=ws.length?ws.map(w=>{const cls=w.rem<0?'over':w.rem<num(S.low)?'low':'';return `<div class="wk ${cls}${w.wi===curWi?' cur':''}" data-wi="${w.wi}"><h3><span>Week of ${fmt(w.start)}</span>${w.rem<0?'<span class=badge>Over budget</span>':cls?'<span class="badge w">Low</span>':w.end>=today()?'<span class="badge ok">Covered</span>':''}</h3><div class=d>${fmt(w.start)} - ${fmt(w.end)}, ${w.end.getFullYear()}${w.wi===curWi?' <span class=curtag>This week</span>':''}</div>
   <div class="row co"><span>Carried over${w.anchored?' <span class=note>(set manually)</span>':''}</span><span>${money(w.prev)}</span></div>
   <div class=row><span>${(S.payFreq||'weekly')==='weekly'?'Weekly pay':'Paycheck'}${w.payAdj?' <span class=note>(adjusted)</span>':''}${!w.payAdj&&w.payHits===0?' <span class=note>(none this week)</span>':''}${w.payHits>1?' <span class=note>('+w.payHits+' paychecks)</span>':''}</span><span>${money(w.pay)}</span></div>
   ${w.goalDone&&w.goalDone.length?`<div class="row va"><span>Goal reached: ${esc(w.goalDone.join(', '))}</span><span></span></div>`:''}
