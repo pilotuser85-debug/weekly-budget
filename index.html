@@ -538,8 +538,9 @@ async function adjustWeek(wi){
 
 /* ---------- payoff ---------- */
 function payoff(a){const bal=num(a.balance),p=num(a.payment)*(a.freq==='biweekly'?26/12:a.freq==='weekly'?52/12:1),apr=num(a.apr);if(bal<=0)return{txt:'Paid off',int:0};if(!p)return null;
- let b=bal,int=0,n=0;const r=apr/1200;if(r>0&&p<=b*r)return{txt:'Payment below interest',int:0};
+ let b=bal,int=0,n=0;const lr=loanRate(a),r=lr!==null?lr:apr/1200;if(r>0&&p<=b*r)return{txt:'Payment below interest',int:0};
  while(b>0.005&&n<720){const i=b*r;int+=i;b=b+i-p;n++}
+ if(a.type==='loan'&&a.endDate&&n<720){const E=pd(a.endDate);return{txt:MN[E.getMonth()]+' '+E.getFullYear(),int}}
  if(n>=720)return{txt:'30+ years',int};const d=new Date();d.setMonth(d.getMonth()+n);return{txt:MN[d.getMonth()]+' '+d.getFullYear(),int}}
 
 function reminders(){const t=today(),n=num(S.remindDays),tf=S.trackFrom?pd(S.trackFrom):t;
@@ -763,12 +764,14 @@ $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#lockBtn').onclick=lock
 $('#vWeeks').onclick=()=>{S.view='weeks';save()};$('#vMonth').onclick=()=>{S.view='month';save()};
 $('#todayBtn').onclick=()=>{if(!goToday(true))return;save();setTimeout(()=>{const c=document.querySelector('#weeks .wk.cur')||document.querySelector('.wk.cur');if(!c){toast('This week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800)},80)};
 $('#pwSet').onclick=setPassword;$('#pwOff').onclick=removePassword;
+function loanRate(a){if(a.type!=='loan'||!a.firstPay||!a.endDate||!num(a.orig)||!num(a.payment)||(a.freq||'monthly')!=='monthly')return null;
+ const E=pd(a.endDate),F=pd(a.firstPay),m=num(a.payment),orig=num(a.orig),N=(E.getFullYear()-F.getFullYear())*12+E.getMonth()-F.getMonth()+1;
+ if(N<2||m*N<=orig)return null;const pv=x=>x?m*(1-Math.pow(1+x,-N))/x:m*N;let lo=0,hi=0.1;for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(pv(mid)>orig)lo=mid;else hi=mid}return(lo+hi)/2}
 function loanBar(a){const miss=[];if(!num(a.orig))miss.push('original amount');if(String(a.apr==null?'':a.apr).trim()===''&&!a.firstPay)miss.push('APR');if(!num(a.payment))miss.push('payment');if(!a.endDate)miss.push('end date');
  if(miss.length)return ` <div class="note nfo" title="Fill these in on Accounts and Bills">Needs info: ${miss.join(', ')}</div>`;
  const orig=num(a.orig),bal=num(a.balance),pct=Math.max(0,Math.min(100,(orig-bal)/orig*100));
  const t=today(),E=pd(a.endDate),m=num(a.payment)*mEq(a);let r=num(a.apr)/1200,rem=0;
- if(a.firstPay&&(a.freq||'monthly')==='monthly'){const F=pd(a.firstPay),N=(E.getFullYear()-F.getFullYear())*12+E.getMonth()-F.getMonth()+1,pv=x=>x?m*(1-Math.pow(1+x,-N))/x:m*N;
-  if(N>1&&m*N>orig){let lo=0,hi=0.1;for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(pv(mid)>orig)lo=mid;else hi=mid}r=(lo+hi)/2}}
+ {const x=loanRate(a);if(x!==null)r=x}
  if(E>=t){if(num(a.dueDay)&&(a.freq||'monthly')==='monthly'){for(let i=0;i<700;i++){const y=t.getFullYear(),mo=t.getMonth()+i,d=new Date(y,mo,Math.min(num(a.dueDay),dim(y+Math.floor(mo/12),((mo%12)+12)%12)));if(d>E)break;if(d>=t)rem++}}else rem=Math.round((E-t)/864e5/(365.25/12))}
  const exp=rem<=0?0:(r?m*(1-Math.pow(1+r,-rem))/r:m*rem),diff=exp-bal;
  const st=bal<=0.005?'Paid off':E<t?'Past end date':Math.abs(diff)<Math.max(5,orig*0.005)?'On schedule':diff>0?money(diff)+' ahead of schedule':money(-diff)+' behind schedule';
