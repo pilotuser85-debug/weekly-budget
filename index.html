@@ -157,7 +157,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 </section>
 
 <section id="manage" class="sec">
-<p class="noprint"><button class="b" id="mgAll">Expand all</button> <button class="b" id="mgNone">Collapse all</button></p>
+<p class="noprint"><button class="b p" id="saveBtn" title="Save everything now">Save</button> <span id="saveMsg" class="note" aria-live="polite"></span> <button class="b" id="mgAll">Expand all</button> <button class="b" id="mgNone">Collapse all</button></p>
  <details class="sd" data-t="Add bank, credit card, or loan"><summary>Add bank, credit card, or loan</summary><div class="sdb"><p class="note">Payment is what you pay each time. Due day is the day of the month for monthly payments. Use the first payment date for weekly or every-2-week payments, and for loans so the progress bar can find the real interest rate. Weekly spend on a card adds your expected charges to its balance each week.</p>
  <div class="form" id="acctForm">
   <label>Type<select name="type"><option value="bank">Bank</option><option value="credit">Credit card</option><option value="loan">Loan</option></select></label>
@@ -333,7 +333,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <script>
 /*STORE*/
 const KEY='weeklyBudget.v1';
-const store={get:()=>{try{return localStorage.getItem(KEY)}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY,v)}catch(e){}}};
+const store={get:()=>{try{return localStorage.getItem(KEY)}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY,v);return true}catch(e){return false}}};
 const sstore={get:()=>{try{return JSON.parse(localStorage.getItem('weeklyBudget.sync')||'{}')}catch(e){return{}}},set:v=>{try{localStorage.setItem('weeklyBudget.sync',JSON.stringify(v))}catch(e){}}};
 /*ENDSTORE*/
 const CATS=['Housing','Utilities','Bill','Insurance','Vehicle','Food','Debt','Subscriptions','Savings','Other'];
@@ -348,7 +348,7 @@ const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function deriveKey(pw,salt){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function decryptWith(key,env){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(env.iv)},key,unb64(env.ct)))}
 async function encryptState(text){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},lock.key,new TextEncoder().encode(text));return JSON.stringify({enc:1,salt:b64(lock.salt),iv:b64(iv),ct:b64(ct)})}
-function persist(){if(locked)return;const text=JSON.stringify(S);if(lock.key){pq=pq.then(async()=>{store.set(await encryptState(text))}).catch(()=>{})}else store.set(text);const sv=document.getElementById('saved');if(sv)sv.textContent='Saved '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+let persistOk=true;function persist(){if(locked)return;persistOk=true;const text=JSON.stringify(S);if(lock.key){pq=pq.then(async()=>{store.set(await encryptState(text))}).catch(()=>{})}else{if(store.set(text)===false){persistOk=false;const sf=document.getElementById('saved');if(sf)sf.textContent='SAVE FAILED';toast('Could not save. Use Save on Accounts and Bills or export a backup.');return}}const sv=document.getElementById('saved');if(sv)sv.textContent='Saved '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 const LOGSKIP=new Set(['log','nw','setOpen','year','month','view','bSearch','bCat','bSort','aSort','lastNotify','lastCat','lastBank','autoSince','recon']);
 const LOGLAB={accounts:'Accounts',bills:'Bills',paid:'Payments marked',goals:'Goals',spendLog:'Spending log',extra:'Extra income',extraPay:'One-time payments',payChanges:'Pay changes',moved:'Moved bills',amtOv:'One-time amounts',weekPay:'Week pay',anchors:'Week balances',caps:'Category limits'};
 function logChange(prevText){try{const o=JSON.parse(prevText),m=[];for(const k of Object.keys(S)){if(LOGSKIP.has(k))continue;const a=o[k],b=S[k];if(JSON.stringify(a)===JSON.stringify(b))continue;const lab=LOGLAB[k];
@@ -754,6 +754,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 });
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
  const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}});
+$('#saveBtn').onclick=async()=>{const b=$('#saveBtn'),m=$('#saveMsg');b.disabled=true;m.textContent='Saving...';
+ try{const ae=document.activeElement;if(ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))ae.blur();await new Promise(r=>setTimeout(r,250));if(locked)throw new Error('App is locked');
+  persist();await pq;const raw=store.get();let ok=!!raw&&persistOk;if(ok){if(lock.key){try{ok=!!JSON.parse(raw).enc}catch(e){ok=false}}else ok=raw===JSON.stringify(S)}
+  if(!ok)throw new Error(persistOk?'The saved copy did not match':'The device would not store the data. Export a backup now');
+  const t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});m.textContent='Saved at '+t;toast('Saved at '+t+'.')}
+ catch(e){m.textContent='Save failed: '+e.message;toast('Save failed: '+e.message)}
+ b.disabled=false};
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#lockBtn').onclick=lockNow;
 $('#vWeeks').onclick=()=>{S.view='weeks';save()};$('#vMonth').onclick=()=>{S.view='month';save()};
 $('#todayBtn').onclick=()=>{if(!goToday(true))return;save();setTimeout(()=>{const c=document.querySelector('#weeks .wk.cur')||document.querySelector('.wk.cur');if(!c){toast('This week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800)},80)};
