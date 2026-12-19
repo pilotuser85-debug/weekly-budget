@@ -134,7 +134,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <span style="margin-left:auto;display:flex;gap:8px;align-items:center;position:relative">
 <span class="gsw" id="gsw"><input id="gs" placeholder="Search" aria-label="Search" style="width:130px"><button type="button" id="gsx" aria-label="Clear search" title="Clear search">&times;</button></span>
 <span id="saved" aria-live="polite"></span><button class="b" id="menuBtn" aria-haspopup="true" aria-expanded="false">Menu</button>
-<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="menuRecon" role="menuitem">Reconcile balance</button><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
+<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="menuRecon" role="menuitem">Reconcile balance</button><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="ptBtn" role="menuitem">Open Pay Tracker</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
 </span>
 </header>
 <main>
@@ -144,7 +144,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <section id="weeks" class="sec">
  <div class="bar noprint"><label class="muted">Year <select class="ysel"></select></label><label class="muted">Month <select id="msel"></select></label>
   <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button>
-  <span class="dd" id="ddWrap"><button class="b" id="ddBtn" aria-haspopup="true" aria-expanded="false">Print and export &#9662;</button><div class="ddp" id="ddPop" hidden><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button><button class="b" id="csvBtn">Export month (CSV)</button></div></span></div>
+  <button class="b" id="ptBtn2">Open Pay Tracker</button> <span class="dd" id="ddWrap"><button class="b" id="ddBtn" aria-haspopup="true" aria-expanded="false">Print and export &#9662;</button><div class="ddp" id="ddPop" hidden><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button><button class="b" id="csvBtn">Export month (CSV)</button></div></span></div>
  <div id="weekAlert"></div>
  <div class="weeks" id="weekGrid"></div>
  <div id="monthView" style="display:none"></div>
@@ -1236,6 +1236,22 @@ function pushWidget(){try{if(!(window.AndroidBridge&&AndroidBridge.setWidget)||l
  AndroidBridge.setWidget(JSON.stringify({wk:cw?'Week of '+fmt(cw.start):'This week',rem:cw?money(cw.rem):'',neg:cw?cw.rem<0:false,bills:l}))}catch(e){}}
 function applyPendingPaid(){try{if(!(window.AndroidBridge&&AndroidBridge.takePaid))return;const ks=JSON.parse(AndroidBridge.takePaid()||'[]');if(!ks.length)return;const t=today();occurrences(addD(t,-5),addD(t,40)).forEach(o=>{OCC[o.key]=o});let n=0;ks.forEach(k=>{if(OCC[k]&&!S.paid[k]){applyPaid(OCC[k],false);n++}});if(n){save();toast(n+' bill'+(n>1?'s':'')+' marked paid from the notification.')}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyPendingPaid()});
+/* Pay Tracker link: pulls each week's net pay from the Pay Tracker app and fills in that week's pay. A pay amount you typed in yourself is never overwritten. */
+async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
+async function applyTrackerPay(){try{if(locked||window.__bg)return;const raw=await readTrackerPay();if(!raw)return;const j=JSON.parse(raw);if(!j||!Array.isArray(j.checks))return;
+ const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(weekStartOf(pd(c.payDate)));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
+ S.trackerPay=S.trackerPay||{};let n=0;const first=weekStartOf(pd(S.startDate||'2026-12-01'));
+ Object.keys(byWeek).forEach(wi=>{if(pd(wi)<first)return;const v=byWeek[wi].net,prev=S.trackerPay[wi],cur=S.weekPay[wi];
+  const manual=cur!==undefined&&cur!==''&&!(prev!==undefined&&Math.abs(num(cur)-prev)<0.005);
+  if(manual)return;
+  if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-v)<0.005&&prev===v)return;
+  S.weekPay[wi]=String(v);S.trackerPay[wi]=v;n++});
+ if(n){save();render();toast('Pay for '+n+' week'+(n>1?'s':'')+' filled in from Pay Tracker.')}}catch(e){}}
+async function openTracker(){try{let ok=false;if(window.api&&api.openTracker)ok=await api.openTracker();else if(window.AndroidBridge&&AndroidBridge.openTracker)ok=AndroidBridge.openTracker();else{toast('Pay Tracker opens from the Windows and Android apps.');return}
+ if(!ok)toast('Pay Tracker is not installed on this device.')}catch(e){toast('Could not open Pay Tracker.')}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyTrackerPay()});window.addEventListener('focus',()=>applyTrackerPay());setTimeout(applyTrackerPay,1500);
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#ptBtn,#ptBtn2');if(t)openTracker()});
+
 setTimeout(applyPendingPaid,900);
 if(window.AndroidBridge){
  const fab=document.createElement('button');fab.id='fab';fab.setAttribute('aria-label','Quick add');fab.textContent='+';document.body.appendChild(fab);
