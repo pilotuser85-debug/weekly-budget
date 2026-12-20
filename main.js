@@ -53,6 +53,8 @@ ipcMain.handle('sync:clear',()=>{const n=loadCfg();delete n.syncFile;saveCfg(n);
 ipcMain.handle('cfg:set',(e,c)=>{const n=Object.assign(loadCfg(),c);saveCfg(n);applyCfg();return n});
 ipcMain.handle('cfg:pick',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory']});if(!r.canceled&&r.filePaths[0]){const n=Object.assign(loadCfg(),{backupDir:r.filePaths[0]});saveCfg(n);return n}return loadCfg()});
 ipcMain.handle('backup:now',()=>doBackup());
+ipcMain.handle('tracker:pay',()=>{try{const f=path.join(app.getPath('appData'),'Pay Tracker','weekly-pay.json');return fs.existsSync(f)?fs.readFileSync(f,'utf8'):''}catch(e){return ''}});
+ipcMain.handle('tracker:open',async()=>{const {shell}=require('electron');const exe=path.join(process.env.LOCALAPPDATA||'','Programs','Pay Tracker','Pay Tracker.exe');if(!fs.existsSync(exe))return false;return (await shell.openPath(exe))===''});
 ipcMain.handle('backup:latest',()=>{const c=loadCfg();try{const f=fs.readdirSync(c.backupDir).filter(f=>/^weekly-budget-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().pop();return f?fs.readFileSync(path.join(c.backupDir,f),'utf8'):null}catch(e){return null}});
 function mkTray(){if(tray)return;try{tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'icon.png')).resize({width:16,height:16}));tray.setToolTip('Weekly Budget');
  const show=()=>{win.show();win.focus()};tray.on('click',show);

@@ -3,6 +3,8 @@ contextBridge.exposeInMainWorld('api',{
  getConfig:()=>ipcRenderer.invoke('cfg:get'),
  setConfig:c=>ipcRenderer.invoke('cfg:set',c),
  pickDir:()=>ipcRenderer.invoke('cfg:pick'),
+ trackerPay:()=>ipcRenderer.invoke('tracker:pay'),
+ openTracker:()=>ipcRenderer.invoke('tracker:open'),
  backupNow:()=>ipcRenderer.invoke('backup:now'),
  latestBackup:()=>ipcRenderer.invoke('backup:latest'),
  listBackups:()=>ipcRenderer.invoke('backup:list'),
