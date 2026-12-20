@@ -1240,8 +1240,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* Pay Tracker link: pulls each week's net pay from the Pay Tracker app and fills in that week's pay. A pay amount you typed in yourself is never overwritten. */
 async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
 async function applyTrackerPay(){try{if(locked||window.__bg)return;const raw=await readTrackerPay();if(!raw)return;const j=JSON.parse(raw);if(!j||!Array.isArray(j.checks))return;
- const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(weekStartOf(pd(c.payDate)));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
- S.trackerPay=S.trackerPay||{};let n=0;const first=weekStartOf(pd(S.startDate||'2026-12-01'));
+ const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(nearWeek(c.payDate));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
+ S.trackerPay=S.trackerPay||{};let n=0;
+ Object.keys(S.trackerPay).forEach(k=>{if(byWeek[k])return;const cur=S.weekPay[k];if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-S.trackerPay[k])<0.005)delete S.weekPay[k];delete S.trackerPay[k];n++});const first=weekStartOf(pd(S.startDate||'2026-12-01'));
  Object.keys(byWeek).forEach(wi=>{if(pd(wi)<first)return;const v=byWeek[wi].net,prev=S.trackerPay[wi],cur=S.weekPay[wi];
   const manual=cur!==undefined&&cur!==''&&!(prev!==undefined&&Math.abs(num(cur)-prev)<0.005);
   if(manual)return;
@@ -1249,11 +1250,13 @@ async function applyTrackerPay(){try{if(locked||window.__bg)return;const raw=awa
   S.weekPay[wi]=String(v);S.trackerPay[wi]=v;n++});
  if(n){save();render();toast('Pay for '+n+' week'+(n>1?'s':'')+' filled in from Pay Tracker.')}
  trackerFocus(j,false)}catch(e){}}
+/* The week whose start day is closest to the pay date (a Thursday check belongs to the week starting the next day). */
+function nearWeek(payDate){const d=pd(payDate),a=weekStartOf(d),b=addD(a,7);return (d-a)<=(b-d)?a:b}
 /* Jump to the week that holds the newest paycheck saved in Pay Tracker. Runs by itself when a new check shows up, and from the Latest paycheck button. */
 function trackerFocus(j,force){const f=j&&j.focus;if(!f||!f.payDate){if(force)toast('No paycheck found from Pay Tracker yet.');return false}
  const key=f.checkNo+'|'+f.payDate;
  if(!force){if(S.lastFocus===key)return false;const wasFirst=S.lastFocus===undefined;S.lastFocus=key;save();if(wasFirst)return false}
- const ws=weekStartOf(pd(f.payDate));if(ws<weekStartOf(pd(S.startDate||'2026-12-01'))){if(force)toast('That paycheck is before your starting week.');return false}
+ const ws=nearWeek(f.payDate);if(ws<weekStartOf(pd(S.startDate||'2026-12-01'))){if(force)toast('That paycheck is before your starting week.');return false}
  const dd=S.splitMonth==='majority'?addD(ws,3):ws;S.year=dd.getFullYear();S.month=dd.getMonth();S.view='weeks';save();render();
  const wi=iso(ws);setTimeout(()=>{const c=document.querySelector('.wk[data-wi="'+wi+'"]');if(!c){if(force)toast('That week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800);if(force)toast('Paycheck '+f.checkNo+' lands in the week of '+fmt(ws)+'.')},120);return true}
 async function payJump(){const raw=await readTrackerPay();if(!raw){toast('Pay Tracker has not shared any pay yet.');return}try{trackerFocus(JSON.parse(raw),true)}catch(e){toast('Could not read Pay Tracker data.')}}
