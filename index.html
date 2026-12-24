@@ -1049,7 +1049,7 @@ function lineChart(pts,color,fmtX){if(pts.length<2)return'';const W0=600,H=130,p
  const lo=pts.reduce((a,p,i)=>p.v<pts[a].v?i:a,0);
  return `<svg class="chart" viewBox="0 0 ${W0} ${H+16}" preserveAspectRatio="none"><line x1="0" x2="${W0}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--border)"/><polyline fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>X(i).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}"/><circle cx="${X(lo)}" cy="${Y(pts[lo].v)}" r="5" fill="var(--neg)"/></svg><div class="note">Lowest: ${money(pts[lo].v)} (${esc(pts[lo].x)}) - highest: ${money(Math.max(...pts.map(p=>p.v)))}</div>`}
 function renderMore(){
- const t=today(),wk=W.find(w=>w.start<=t&&t<addD(w.start,7));let top=payCard();
+ const t=today(),wk=W.find(w=>w.start<=t&&t<addD(w.start,7));let top=payCard()+avgPayCard();
  const bkA=window.bkAge!==undefined?window.bkAge:(window.AndroidBridge&&(S.accounts.length||S.bills.length)?(S.lastBackup?Math.floor((today()-pd(S.lastBackup))/864e5):900):undefined);
  if(bkA!==undefined&&bkA>=7)top+=`<div class="tile" style="margin:10px 0"><b>Backup reminder</b><div class="note">${bkA>=900?'No backup has been saved yet.':'Your last backup was '+bkA+' days ago.'} <button class="b" data-act="bknow">Back up now</button></div></div>`;
  {const r=reminders(),od0=r.overdue,fl=S.trackFrom?pd(S.trackFrom):weekStartOf(t),od1=fl<t?occurrences(fl,addD(t,-1)).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate):[],od=(()=>{const sn=new Set(od0.map(o=>o.key));od1.forEach(o=>{OCC[o.key]=o});return od0.concat(od1.filter(o=>!sn.has(o.key))).sort((x,y)=>x.d-y.d)})(),up7=W.flatMap(w=>w.bills).filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=homeWin(t)[0]&&b.d<=homeWin(t)[1]).sort((x,y)=>x.d-y.d),seen=new Set(od.map(o=>o.key)),L=od.concat(up7.filter(b=>!seen.has(b.key)));
@@ -1334,6 +1334,14 @@ var TPRAW='';
 /* Home page card: newest Pay Tracker check, the week it counts in and what is left after that week's bills. */
 /* Money with one leading sign: +$5.00 or -$5.00. */
 function signed(v){return(v<0?'-':'+')+money(Math.abs(v))}
+/* Average weekly take-home pay over the 52 weeks ending with the newest Pay Tracker check. A week with no check counts as zero. */
+function yearPay(list){const l=(list||[]).filter(c=>c.payDate&&+c.net>0);if(!l.length)return null;
+ const to=l.reduce((a,c)=>c.payDate>a?c.payDate:a,''),cut=iso(addD(pd(to),-364)),w=l.filter(c=>c.payDate>cut&&c.payDate<=to),from=w.reduce((a,c)=>c.payDate<a?c.payDate:a,to);
+ const weeks=Math.min(52,Math.round((pd(to)-pd(from))/6048e5)+1),total=r2(w.reduce((a,c)=>a+(+c.net),0));return{avg:r2(total/weeks),total,n:w.length,weeks,from,to}}
+function avgPayCard(){let j=null;try{j=JSON.parse(TPRAW)}catch(e){}
+ const y=yearPay(j&&Array.isArray(j.checks)?j.checks:null)||S.tpYear;if(!y)return'';
+ const d=x=>pd(x).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+ return `<div class="tile" id="avgPayCard" style="margin:10px 0"><div class="l">Average weekly pay, ${y.weeks>=52?'last 52 weeks':'last '+y.weeks+' week'+(y.weeks>1?'s':'')}</div><div class="v pos">${money(y.avg)}</div><div class="note">Take-home: ${money(y.total)} from ${y.n} check${y.n>1?'s':''}, ${d(y.from)} to ${d(y.to)}</div></div>`}
 function payCard(){let j=null;try{j=JSON.parse(TPRAW)}catch(e){}
  const list=((j&&Array.isArray(j.checks))?j.checks:[]).filter(c=>c.payDate&&+c.net>0),f=(j&&j.focus)||{};
  const c=list.find(x=>String(x.checkNo)===String(f.checkNo)&&x.payDate===f.payDate)||list.slice().sort((a,b)=>a.payDate<b.payDate?1:-1)[0];
@@ -1352,7 +1360,8 @@ async function applyTrackerPay(){try{if(window.__bg)return;if(locked){setTimeout
  const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(nearWeek(c.payDate));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
  S.trackerPay=S.trackerPay||{};let n=0;
  const srt=j.checks.filter(c=>c.payDate&&+c.net>0).sort((a,b)=>a.payDate<b.payDate?1:-1),rec=srt.slice(0,4).map(c=>+c.net),lw=srt.length?iso(nearWeek(srt[0].payDate)):'';
- if(JSON.stringify(rec)!==JSON.stringify(S.tpRecent||[])||lw!==(S.tpLastWi||'')){S.tpRecent=rec;S.tpLastWi=lw;save();render()}
+ const yr=yearPay(j.checks);
+ if(JSON.stringify(rec)!==JSON.stringify(S.tpRecent||[])||lw!==(S.tpLastWi||'')||JSON.stringify(yr)!==JSON.stringify(S.tpYear||null)){S.tpRecent=rec;S.tpLastWi=lw;S.tpYear=yr;save();render()}
  Object.keys(S.trackerPay).forEach(k=>{if(byWeek[k])return;const cur=S.weekPay[k];if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-S.trackerPay[k])<0.005)delete S.weekPay[k];delete S.trackerPay[k];n++});const first=weekStartOf(pd(S.startDate||'2026-12-01'));
  Object.keys(byWeek).forEach(wi=>{if(pd(wi)<first)return;const v=byWeek[wi].net,prev=S.trackerPay[wi],cur=S.weekPay[wi];
   const manual=cur!==undefined&&cur!==''&&!(prev!==undefined&&Math.abs(num(cur)-prev)<0.005);
