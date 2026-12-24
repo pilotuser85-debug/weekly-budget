@@ -116,7 +116,7 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
 .dd{position:relative;margin-left:auto}.ddp{position:absolute;right:0;top:100%;z-index:30;margin-top:4px;min-width:210px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rad,12px);padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 6px 20px rgba(0,0,0,.18)}.ddp[hidden]{display:none}.ddp .b{text-align:left;width:100%}#weeks .bar{align-items:center}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #manage .cmp td{vertical-align:bottom;padding-top:5px;padding-bottom:5px}#manage .cmp td.n{text-align:right}#manage .cmp td>input,#manage .cmp td>select,#manage .cmp td .ed2{width:100%!important;min-width:56px;max-width:none!important;height:36px;box-sizing:border-box}#manage .cmp td.fq{display:table-cell}#manage .cmp td.fq>select{width:100%!important}#manage .cmp td>span.note{display:block;margin-bottom:2px;line-height:1.2}#manage .cmp{width:100%}#manage .cmp td>.b,#manage .cmp td>button{height:36px;box-sizing:border-box}
-#manage .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px;align-items:end}#manage .form label{min-width:0}#manage .form input:not([type=checkbox]),#manage .form select{width:100%!important;height:36px;box-sizing:border-box;min-width:0}#manage .form>.b,#manage .form>button{height:36px}
+#manage .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 10px;align-items:end}#manage .form label{min-width:0}#manage .form input:not([type=checkbox]),#manage .form select{width:100%!important;height:36px;box-sizing:border-box;min-width:0}#manage .form>.b,#manage .form>button{min-height:36px;height:auto}
 #manage.on{display:grid;grid-template-columns:minmax(0,1fr);gap:0 18px;align-items:start}#manage>p.noprint{grid-column:1/-1}
 #manage .cmp td:first-child>input{min-width:130px}
 #manage table.cmp{table-layout:fixed;width:auto;min-width:0}#manage .cmp th,#manage .cmp td,#manage .cmp td.n,#manage .cmp th.n{text-align:center}#manage .cmp input:not([type=checkbox]),#manage .cmp select{text-align:center;text-align-last:center;padding-left:4px;padding-right:4px}
@@ -130,7 +130,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 </style>
 </head>
 <body>
-<header><h1>Weekly Budget</h1>
+<header><button class="b" id="backBtn" disabled title="Go back to where you just were (Alt+Left)" aria-label="Back">&#8592; Back</button><h1>Weekly Budget</h1>
 <nav><button data-s="home" class="on">Home</button><button data-s="weeks">Weekly</button><button data-s="overview"><span class="lg">Year Overview</span><span class="sh">Year</span></button><button data-s="bal">Balances</button><button data-s="debt"><span class="lg">Debt &amp; Goals</span><span class="sh">Debt</span></button><button data-s="ins">Insights</button><button data-s="manage"><span class="lg">Accounts &amp; Bills</span><span class="sh">Manage</span></button><button data-s="settings" style="display:none">Settings</button></nav>
 <span style="margin-left:auto;display:flex;gap:8px;align-items:center;position:relative">
 <span class="gsw" id="gsw"><input id="gs" placeholder="Search" aria-label="Search" style="width:130px"><button type="button" id="gsx" aria-label="Clear search" title="Clear search">&times;</button></span>
@@ -941,7 +941,7 @@ function renderExtras(){
 function payName(k){const id=k.split('|')[0].slice(1);const f=[...S.accounts,...S.bills,...(S.goals||[]),...(S.extra||[])].find(x=>x.id===id);return f?(f.name||f.n||'Payment'):'Payment (name not saved)'}
 document.addEventListener('input',e=>{if(e.target.id!=='phq')return;const q=e.target.value.toLowerCase().trim();document.querySelectorAll('#phT .phr').forEach(r=>r.style.display=!q||r.dataset.s.includes(q)?'':'none');document.querySelectorAll('#phT .phm').forEach(r=>r.style.display=q?'none':'')});
 function cleanHistory(){let fill=0,gone=0;Object.entries(S.paid).forEach(([k,v])=>{if(!v||!v.d||v.name)return;const n=payName(k);if(n.indexOf('not saved')<0){v.name=n;fill++}else if(!v.acct&&!v.bank&&!v.pend){delete S.paid[k];gone++}});save();toast('Names filled in: '+fill+'. Orphan records removed: '+gone)}
-window.__back=()=>{const ov=[...document.querySelectorAll('.ov')].pop();if(ov){const c=ov.querySelector('[data-c]')||ov.querySelector('[data-ok]');c&&c.click();return true}const mp=$('#menuPop');if(mp&&mp.classList.contains('open')){$('#menuBtn').click();return true}return false};
+window.__back=()=>{const ov=[...document.querySelectorAll('.ov')].pop();if(ov){const c=ov.querySelector('[data-c]')||ov.querySelector('[data-ok]');c&&c.click();return true}const mp=$('#menuPop');if(mp&&mp.classList.contains('open')){$('#menuBtn').click();return true}return !!(window.__navBack&&window.__navBack())};
 function wkNote(w){const t=today();if(w.end<t)return'';let h='';
  if(w.rem<0){h+=`<div class="wsum neg">Short ${money(-w.rem)} by the end of this week.</div>`;
   const nx=W.find(x=>x.wi>w.wi),cands=w.bills.filter(b=>!S.paid[b.key]&&!b.nodate&&!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&b.d>=t).sort((a,b)=>b.amt-a.amt);
@@ -987,7 +987,7 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||docum
  else if(['ArrowLeft','ArrowRight','PageUp','PageDown'].includes(e.key)){if(e.key.startsWith('Page'))e.preventDefault();let m=S.month+(e.key==='ArrowRight'||e.key==='PageDown'?1:-1),y=S.year;if(m<0){m=11;y--}if(m>11){m=0;y++}S.month=m;S.year=y;save()}
  else if(e.key==='n'||e.key==='N')quickAdd();
  else if(e.key==='t'||e.key==='T'){if(goToday(true))save()}
- else if(e.key==='?')dialog({title:'Keyboard shortcuts',ok:'Close',body:'<p>1 to 8: switch sections<br>Ctrl+F: search<br>Ctrl+N: quick add<br>Left and right arrows: previous or next week on the Weekly page<br>Page Up / Page Down: previous or next month<br>Ctrl+Plus / Ctrl+Minus / Ctrl+0: text larger, smaller, normal<br>N: quick add a bill<br>T: jump to today<br>Ctrl+Z / Ctrl+Y: undo and redo<br>?: this help</p>'})});
+ else if(e.key==='?')dialog({title:'Keyboard shortcuts',ok:'Close',body:'<p>1 to 8: switch sections<br>Ctrl+F: search<br>Ctrl+N: quick add<br>Left and right arrows: previous or next week on the Weekly page<br>Page Up / Page Down: previous or next month<br>Ctrl+Plus / Ctrl+Minus / Ctrl+0: text larger, smaller, normal<br>N: quick add a bill<br>T: jump to today<br>Alt+Left: back to where you just were<br>Ctrl+Z / Ctrl+Y: undo and redo<br>?: this help</p>'})});
 function stepMonth(dir){let m=S.month+dir,y=S.year;if(m<0){m=11;y--}else if(m>11){m=0;y++}if(!yearList().map(Number).includes(+y)){toast(dir>0?'No later weeks.':'No earlier weeks.');return false}S.year=y;S.month=m;save();return true}
 function stepWeek(dir){const cards=()=>[...document.querySelectorAll('#weekGrid .wk')],wide=document.body.classList.contains('wide');let cs=cards();
  let i=cs.findIndex(c=>c.classList.contains(wide?'sel':'kb'));if(i<0)i=cs.findIndex(c=>c.classList.contains('cur'));let n=i<0?(dir>0?0:cs.length-1):i+dir;
@@ -1542,6 +1542,22 @@ addEventListener('resize',fitManage);document.addEventListener('toggle',e=>{if(e
 {const g=$('#gs'),w=$('#gsw');const upd=()=>w.classList.toggle('hasv',!!g.value);g.addEventListener('input',upd);
  const clr=()=>{g.value='';upd();g.dispatchEvent(new Event('input'));g.focus()};$('#gsx').onmousedown=e=>e.preventDefault();$('#gsx').onclick=clr;
  g.addEventListener('keydown',e=>{if(e.key==='Escape'&&g.value){clr()}})}
+// Back button: remembers each page, and the month or view on it, that you have been on
+{let stack=[],cur=null,going=false;
+ const here=()=>{const sec=(document.querySelector('.sec.on')||{}).id||'home';const o={sec,y:scrollY};
+  if(sec==='weeks'){o.view=S.view==='month'?'month':'weeks';o.year=S.year;o.month=S.month}else if(sec==='overview')o.year=S.year;return o};
+ const key=o=>[o.sec,o.view,o.year,o.month].join('|'),paint=()=>{$('#backBtn').disabled=!stack.length};
+ const note=()=>{if(!cur||going)return;const n=here();if(key(n)!==key(cur)){stack.push(cur);if(stack.length>50)stack.shift();cur=n;paint()}};
+ // tracking starts at your first tap or key, so the app's own start-up moves are not counted
+ ['pointerdown','keydown','click','input','change'].forEach(ev=>document.addEventListener(ev,()=>{if(!cur)cur=here()},true));
+ {const _s=showSec;showSec=function(id){if(cur&&!going)cur.y=scrollY;_s.apply(this,arguments);note()}}
+ {const _r=render;render=function(){_r.apply(this,arguments);note()}}
+ window.__navBack=()=>{const to=stack.pop();if(!to)return false;going=true;
+  try{showSec(to.sec);if(to.year!==undefined){S.year=to.year;if(to.sec==='weeks'){S.month=to.month;S.view=to.view}save()}}finally{going=false;cur=to;paint()}
+  setTimeout(()=>scrollTo(0,to.y),60);return true};
+ $('#backBtn').onclick=window.__navBack;
+ document.addEventListener('keydown',e=>{if(e.altKey&&e.key==='ArrowLeft'&&!document.querySelector('.ov')){e.preventDefault();window.__navBack()}});
+ document.addEventListener('mouseup',e=>{if(e.button===3&&!document.querySelector('.ov')){e.preventDefault();window.__navBack()}})}
 // the first render at startup ran before the page wrappers above existed; run it again
 setTimeout(()=>{try{if(typeof render==='function')render()}catch(e){console.error(e)}},0);
 </script>
