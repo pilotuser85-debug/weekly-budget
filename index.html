@@ -972,7 +972,7 @@ function lineChart(pts,color,fmtX){if(pts.length<2)return'';const W0=600,H=130,p
  const lo=pts.reduce((a,p,i)=>p.v<pts[a].v?i:a,0);
  return `<svg class="chart" viewBox="0 0 ${W0} ${H+16}" preserveAspectRatio="none"><line x1="0" x2="${W0}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--border)"/><polyline fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>X(i).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}"/><circle cx="${X(lo)}" cy="${Y(pts[lo].v)}" r="5" fill="var(--neg)"/></svg><div class="note">Lowest: ${money(pts[lo].v)} (${esc(pts[lo].x)}) - highest: ${money(Math.max(...pts.map(p=>p.v)))}</div>`}
 function renderMore(){
- const t=today(),wk=W.find(w=>w.start<=t&&t<addD(w.start,7));let top='';
+ const t=today(),wk=W.find(w=>w.start<=t&&t<addD(w.start,7));let top=payCard();
  const bkA=window.bkAge!==undefined?window.bkAge:(window.AndroidBridge&&(S.accounts.length||S.bills.length)?(S.lastBackup?Math.floor((today()-pd(S.lastBackup))/864e5):900):undefined);
  if(bkA!==undefined&&bkA>=7)top+=`<div class="tile" style="margin:10px 0"><b>Backup reminder</b><div class="note">${bkA>=900?'No backup has been saved yet.':'Your last backup was '+bkA+' days ago.'} <button class="b" data-act="bknow">Back up now</button></div></div>`;
  {const r=reminders(),od0=r.overdue,fl=S.trackFrom?pd(S.trackFrom):weekStartOf(t),od1=fl<t?occurrences(fl,addD(t,-1)).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate):[],od=(()=>{const sn=new Set(od0.map(o=>o.key));od1.forEach(o=>{OCC[o.key]=o});return od0.concat(od1.filter(o=>!sn.has(o.key))).sort((x,y)=>x.d-y.d)})(),up7=W.flatMap(w=>w.bills).filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=homeWin(t)[0]&&b.d<=homeWin(t)[1]).sort((x,y)=>x.d-y.d),seen=new Set(od.map(o=>o.key)),L=od.concat(up7.filter(b=>!seen.has(b.key)));
@@ -996,7 +996,7 @@ function renderMore(){
  if(iss.length)h+=`<details class="hd"><summary>Things to check (${iss.length})</summary><ul>${iss.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></details>`;
  $('#home').insertAdjacentHTML('beforeend',h)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
- if(a==='go')showSec('manage');else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(ok=>{if(ok){ks.forEach(o=>applyPaid(o,false));save();toast(ks.length+' marked paid',undo)}})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
+ if(a==='tracker')openTracker();else if(a==='go')showSec('manage');else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(ok=>{if(ok){ks.forEach(o=>applyPaid(o,false));save();toast(ks.length+' marked paid',undo)}})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
  else if(a==='clear'){const r=S.paid[b.dataset.key];const bk=r&&S.accounts.find(x=>x.id===r.pend);if(r&&bk){bk.balance=String(r2(num(bk.balance)-num(r.pendAmt)));r.bank=bk.id;r.bankAmt=num(r.pendAmt);delete r.pend;delete r.pendAmt;save()}}
  else if(a==='bknow'&&!window.api)$('#exp').click();else if(a==='bknow')api.backupNow().then(()=>{window.bkAge=0;render();toast('Backup saved')})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b){Object.assign(S,PRESETS[+b.dataset.preset]);initForms();save()}
@@ -1251,7 +1251,21 @@ function applyPendingPaid(){try{if(!(window.AndroidBridge&&AndroidBridge.takePai
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyPendingPaid()});
 /* Pay Tracker link: pulls each week's net pay from the Pay Tracker app and fills in that week's pay. A pay amount you typed in yourself is never overwritten. */
 async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
-async function applyTrackerPay(){try{if(locked||window.__bg)return;const raw=await readTrackerPay();if(!raw)return;const j=JSON.parse(raw);if(!j||!Array.isArray(j.checks))return;
+var TPRAW='';
+/* Home page card: newest Pay Tracker check, the week it counts in and what is left after that week's bills. */
+function payCard(){let j=null;try{j=JSON.parse(TPRAW)}catch(e){}
+ const list=((j&&Array.isArray(j.checks))?j.checks:[]).filter(c=>c.payDate&&+c.net>0),f=(j&&j.focus)||{};
+ const c=list.find(x=>String(x.checkNo)===String(f.checkNo)&&x.payDate===f.payDate)||list.slice().sort((a,b)=>a.payDate<b.payDate?1:-1)[0];
+ const btn='<button class="b" data-act="tracker" style="margin-top:8px">Open Pay Tracker</button>';
+ const box=h=>`<div class="tile" id="payCard" style="margin:10px 0"><div class="l">Latest paycheck</div>${h}${btn}</div>`;
+ if(!c)return box('<div class="note">Pay Tracker has not shared any pay yet.</div>');
+ const ws=nearWeek(c.payDate),wi=iso(ws),w=W.find(x=>String(x.wi)===wi),sum=r2(list.filter(x=>iso(nearWeek(x.payDate))===wi).reduce((a,x)=>a+(+x.net),0)),typed=S.weekPay[wi];
+ let h=`<div class="v pos">${money(+c.net)}</div><div class="note">Check ${esc(String(c.checkNo||''))}, paid ${fmt(pd(c.payDate))}</div>`;
+ if(ws<weekStartOf(pd(S.startDate||'2026-12-01')))return box(h+'<div class="note">This check is before your starting week.</div>');
+ h+=`<div style="margin-top:6px">Counts in the week of <b>${fmt(ws)}</b>${w?`. Left after bills: <b class="${w.rem<0?'neg':'pos'}">${money(w.rem)}</b>`:''}</div>`;
+ if(typed!==undefined&&typed!==''&&Math.abs(num(typed)-sum)>=0.005)h+=`<div class="warn" style="margin-top:6px">Pay does not match: you typed ${money(num(typed))}, Pay Tracker shows ${money(sum)} for this week. Your amount is being used.</div>`;
+ return box(h)}
+async function applyTrackerPay(){try{if(window.__bg)return;if(locked){setTimeout(applyTrackerPay,2000);return}const raw=await readTrackerPay();const fresh=raw!==TPRAW;TPRAW=raw;if(!raw){if(fresh)render();return}const j=JSON.parse(raw);if(!j||!Array.isArray(j.checks))return;
  const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(nearWeek(c.payDate));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
  S.trackerPay=S.trackerPay||{};let n=0;
  Object.keys(S.trackerPay).forEach(k=>{if(byWeek[k])return;const cur=S.weekPay[k];if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-S.trackerPay[k])<0.005)delete S.weekPay[k];delete S.trackerPay[k];n++});const first=weekStartOf(pd(S.startDate||'2026-12-01'));
@@ -1261,6 +1275,7 @@ async function applyTrackerPay(){try{if(locked||window.__bg)return;const raw=awa
   if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-v)<0.005&&prev===v)return;
   S.weekPay[wi]=String(v);S.trackerPay[wi]=v;n++});
  if(n){save();render();toast('Pay for '+n+' week'+(n>1?'s':'')+' filled in from Pay Tracker.')}
+ else if(fresh)render();
  trackerFocus(j,false)}catch(e){}}
 /* The week whose start day is closest to the pay date (a Thursday check belongs to the week starting the next day). */
 function nearWeek(payDate){const d=pd(payDate),a=weekStartOf(d),b=addD(a,7);return (d-a)<=(b-d)?a:b}
