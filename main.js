@@ -82,6 +82,6 @@ function initUpdater(){if(!app.isPackaged)return;try{const {autoUpdater}=require
  setTimeout(()=>autoUpdater.checkForUpdates().catch(()=>{}),8000)}catch(e){}}
 ipcMain.handle('upd:status',()=>Object.assign({version:app.getVersion(),packaged:app.isPackaged},upd));
 app.whenReady().then(()=>{if(!gotLock)return;create();applyCfg();initUpdater();setInterval(()=>{if(loadCfg().autoBackup&&win&&!win.isDestroyed())doBackup().catch(()=>{})},3600000)});
-app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
+app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.show();win.focus()}});
 app.on('before-quit',()=>{quitting=true});
 app.on('window-all-closed',()=>app.quit());

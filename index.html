@@ -358,8 +358,10 @@ function logChange(prevText){try{const o=JSON.parse(prevText),m=[];for(const k o
  else if(b&&typeof b==='object'){const la=Object.keys(a||{}).length,lb=Object.keys(b).length;m.push((lab||k)+(lb>la?' added':lb<la?' removed':' changed'))}
  else m.push('Setting changed: '+k)}
  if(!m.length)return;const msg=m.join('; '),l=S.log[S.log.length-1],n=Date.now();if(l&&l.m===msg&&n-l.t<8000)l.t=n;else{S.log.push({t:n,m:msg});if(S.log.length>80)S.log.shift()}}catch(e){}}
-function save(){if(JSON.stringify(S)!==lastSnap){logChange(lastSnap);S.edited=new Date().toISOString()}const cur=JSON.stringify(S);if(cur!==lastSnap){const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now;lastSnap=cur}persist();render();schedSync();schedRem()}
-function restoreSnap(t){S=normalize(JSON.parse(t));lastSnap=JSON.stringify(S);lastT=0;initForms();persist();render()}
+const VIEWKEYS=['year','month','view','bSearch','bCat','bSort','setOpen','edited','hm2'];
+const dataOf=t=>{try{const o=JSON.parse(t);VIEWKEYS.forEach(k=>delete o[k]);return JSON.stringify(o)}catch(e){return t}};
+function save(){if(dataOf(JSON.stringify(S))!==dataOf(lastSnap)){logChange(lastSnap);S.edited=new Date().toISOString();const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now}lastSnap=JSON.stringify(S);persist();render();schedSync();schedRem()}
+function restoreSnap(t){const keep={};VIEWKEYS.forEach(k=>{if(k!=='edited'&&S[k]!==undefined)keep[k]=S[k]});S=Object.assign(normalize(JSON.parse(t)),keep);lastSnap=JSON.stringify(S);lastT=0;initForms();persist();render()}
 function undo(){if(!undoSt.length)return;redoSt.push(JSON.stringify(S));restoreSnap(undoSt.pop())}
 function redo(){if(!redoSt.length)return;undoSt.push(JSON.stringify(S));restoreSnap(redoSt.pop())}
 const $=s=>document.querySelector(s);
@@ -475,7 +477,7 @@ function payFor(wi){if(S.weekPay[wi]!==undefined&&S.weekPay[wi]!=='')return{v:nu
 
 function computeWeeks(){
  const first=weekStartOf(pd(S.startDate||'2026-12-01'));
- const end=new Date(S.year+1,0,8);
+ const yEnd=new Date(S.year+1,0,8),ahead=addD(today(),372),end=yEnd>ahead?yEnd:ahead;
  let carry=S.start===''?startBase():num(S.start);const weeks=[],cum={};
  for(let w=first;w<end;w=addD(w,7)){
   const we=addD(w,7),wi=iso(w);
@@ -515,8 +517,8 @@ async function confPaid(key){
  if(v!==old){if(base){togglePaid(key,false);S.amtOv[key]=v;applyPaid(Object.assign({},base,{amt:v}),false);if(S.paid[key]&&d0)S.paid[key].d=d0}else{r.amt=v}}
  if(S.paid[key])S.paid[key].conf=1;save();toast(v!==old?'Amount confirmed and corrected.':'Amount confirmed.',undo)}
 function togglePaid(key,on){
- const o=OCC[key];if(!o)return;
- if(on)applyPaid(o,false);
+ const o=OCC[key];
+ if(on){if(!o)return;applyPaid(o,false)}
  else{const r=S.paid[key];if(r){if(r.acct){const a=S.accounts.find(x=>x.id===r.acct);if(a){a.balance=String(r2(num(a.balance)+r.red));if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}}
   if(r.bank){const bk=S.accounts.find(x=>x.id===r.bank);if(bk)bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}}delete S.paid[key]}
  save();
@@ -882,7 +884,7 @@ $('#bSearch').oninput=e=>{S.bSearch=e.target.value;renderBills()};
 $('#bCat').onchange=e=>{S.bCat=e.target.value;renderBills()};
 $('#bSort').onchange=e=>{S.bSort=e.target.value;renderBills()};
 $('#themeBtn').onclick=()=>{S.theme=S.theme==='dark'?'light':'dark';initForms();save()};
-$('#printBtn').onclick=$('#printBtn2').onclick=()=>{if(document.querySelector('#overview.on'))window.print();else window.print()};
+$('#printBtn').onclick=$('#printBtn2').onclick=()=>window.print();
 
 /* settings bindings */
 const mEq=a=>a.freq==='weekly'?52/12:a.freq==='biweekly'?26/12:1;
@@ -1095,9 +1097,9 @@ function helpDialog(){return dialog({title:'How Weekly Budget works',ok:'Close',
 <p><b>Marking paid.</b> Tick a bill to mark it paid. Its balance and the linked bank balance update, and unticking restores them. Use Pending in Settings to hold the bank balance until you confirm it cleared.</p>
 <p><b>Changing one payment.</b> The arrows move a bill to another date and the dollar button changes one amount only. Edit the amount in the table to change it from a date forward.</p>
 <p><b>Planning.</b> The payoff planner compares snowball and avalanche. Category limits and the spending log help you stay on track. The projected balance chart shows your lowest week ahead.</p>
-<p><b>Phone and PC.</b> The two copies do not sync. To move your data, choose Settings, Save and restore, Export backup on one device, send the file to the other (email, cloud drive or USB), then use Restore from file there.</p>
+<p><b>Phone and PC.</b> To keep both the same, set up sync in Settings with a Google Drive file and the same sync password on each. To move data once instead, export a backup on one device and restore it on the other.</p>
 <p><b>Backups.</b> The desktop app saves a backup when you close it. Use Settings, Save and restore, to export or restore a file.</p>
-<p><b>Shortcuts.</b> 1 to 5 switch sections, arrows change month, N quick add, T today, ? shortcut list.</p></div>`})}
+<p><b>Shortcuts.</b> 1 to 8 switch sections, left and right arrows change week on the Weekly page, Page Up and Page Down change month, N quick add, T today, ? shortcut list.</p></div>`})}
 async function logDialog(){const L=S.log.slice().reverse();return dialog({title:'Recent changes',ok:'Close',cancel:'',body:L.length?`<div style="max-height:55vh;overflow:auto;font-size:13.5px">`+L.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="note">${new Date(x.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><br>${esc(x.m)}</div>`).join('')+'</div>':'<p>No changes recorded yet.</p>'})}
 let dragKey=null;
 document.addEventListener('dragstart',e=>{const b=e.target.closest&&e.target.closest('.bl[draggable=true]');if(b){dragKey=b.dataset.k;e.dataTransfer.setData('text/plain',dragKey);e.dataTransfer.effectAllowed='move'}});
@@ -1217,6 +1219,7 @@ $('#exp').onclick=async()=>{await pq;dl('weekly-budget-backup.json',lock.key?sto
 async function loadState(t){let j=JSON.parse(t);
  if(j&&j.enc){const r=await dialog({title:'Password protected backup',body:'<label>Password for this backup<input name="pw" type="password"></label>',ok:'Open'});if(!r)return false;
   try{j=JSON.parse(await decryptWith(await deriveKey(r.v.pw,unb64(j.salt)),j))}catch(e){throw new Error('Wrong password')}}
+ if(!j||!Array.isArray(j.accounts)||!Array.isArray(j.bills))throw new Error('Not a budget backup');
  S=normalize(j);initForms();save();return true}
 
 /* ---- encrypted sync through a Google Drive file ---- */
@@ -1478,7 +1481,7 @@ function printReport(pdf){
  const done=()=>{document.body.classList.remove('rep');el.remove();st.remove()};
  if(pdf&&window.api&&api.savePdf){api.savePdf().then(r=>{done();if(r)toast('Saved PDF')}).catch(done)}
  else{addEventListener('afterprint',done,{once:true});setTimeout(()=>{if(document.body.classList.contains('rep'))done()},120000);window.print()}}
-$('#repBtn').onclick=()=>printReport(false);if(window.api&&window.api.savePdf){$('#repPdf').style.display='';$('#repPdf').onclick=()=>printReport(true)}
+$('#repBtn').onclick=()=>printReport(false);if(window.AndroidBridge)['printBtn','printBtn2','repBtn'].forEach(i=>{const e=$('#'+i);if(e)e.style.display='none'});if(window.api&&window.api.savePdf){$('#repPdf').style.display='';$('#repPdf').onclick=()=>printReport(true)}
 // clearer drag and drop
 document.addEventListener('dragstart',e=>{if(dragKey)document.body.classList.add('dragging')});
 document.addEventListener('dragend',()=>{document.body.classList.remove('dragging');document.querySelectorAll('.wk[data-drop]').forEach(x=>x.removeAttribute('data-drop'))});
