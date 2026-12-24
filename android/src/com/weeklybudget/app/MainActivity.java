@@ -20,6 +20,9 @@ public class MainActivity extends Activity{
    @JavascriptInterface public String syncWrite(String t){try{String u=syncInfo();if(u.isEmpty())return "ERR:No sync file chosen";OutputStream o=getContentResolver().openOutputStream(Uri.parse(u),"wt");if(o==null)return "ERR:Could not open the sync file";o.write(t.getBytes("UTF-8"));o.close();return "ok";}catch(Exception e){return "ERR:Could not write the sync file. Check that Google Drive is available.";}}
    @JavascriptInterface public String trackerPay(){try{android.database.Cursor c=getContentResolver().query(Uri.parse("content://com.paytracker.app.pay/weekly"),null,null,null,null);if(c==null)return "";try{return c.moveToFirst()?c.getString(0):"";}finally{c.close();}}catch(Throwable e){return "";}}
    @JavascriptInterface public boolean openTracker(){try{Intent i=getPackageManager().getLaunchIntentForPackage("com.paytracker.app");if(i==null)return false;i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);return true;}catch(Throwable e){return false;}}
+   @JavascriptInterface public boolean autoBackup(String name,String txt,boolean downloads){return Bk.save(MainActivity.this,name,txt,downloads);}
+   @JavascriptInterface public String listBackups(){return Bk.list(MainActivity.this);}
+   @JavascriptInterface public String readBackup(String n){return Bk.read(MainActivity.this,n);}
    @JavascriptInterface public String appVersion(){return Upd.cur(MainActivity.this);}
    @JavascriptInterface public void updateCheck(){Upd.check(MainActivity.this);}
    @JavascriptInterface public void updateInstall(String u){Upd.install(MainActivity.this,u);}
