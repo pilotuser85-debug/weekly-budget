@@ -1073,7 +1073,7 @@ function renderMore(){
  if(iss.length)h+=`<details class="hd"><summary>Things to check (${iss.length})</summary><ul>${iss.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></details>`;
  $('#home').insertAdjacentHTML('beforeend',h)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
- if(a==='tracker')openTracker();else if(a==='depc')depositCheck(b.dataset.w,b.dataset.k,+b.dataset.a);else if(a==='go')showSec('manage');else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(ok=>{if(ok){ks.forEach(o=>applyPaid(o,false));save();toast(ks.length+' marked paid',undo)}})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
+ if(a==='jobfrom')setJobFrom();else if(a==='tracker')openTracker();else if(a==='depc')depositCheck(b.dataset.w,b.dataset.k,+b.dataset.a);else if(a==='go')showSec('manage');else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(ok=>{if(ok){ks.forEach(o=>applyPaid(o,false));save();toast(ks.length+' marked paid',undo)}})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
  else if(a==='clear'){const r=S.paid[b.dataset.key];const bk=r&&S.accounts.find(x=>x.id===r.pend);if(r&&bk){bk.balance=String(r2(num(bk.balance)-num(r.pendAmt)));r.bank=bk.id;r.bankAmt=num(r.pendAmt);delete r.pend;delete r.pendAmt;save()}}
  else if(a==='bknow'&&!window.api)$('#exp').click();else if(a==='bknow')api.backupNow().then(()=>{window.bkAge=0;render();toast('Backup saved')})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b){Object.assign(S,PRESETS[+b.dataset.preset]);initForms();save()}
@@ -1334,14 +1334,26 @@ var TPRAW='';
 /* Home page card: newest Pay Tracker check, the week it counts in and what is left after that week's bills. */
 /* Money with one leading sign: +$5.00 or -$5.00. */
 function signed(v){return(v<0?'-':'+')+money(Math.abs(v))}
-/* Average weekly take-home pay over the 52 weeks ending with the newest Pay Tracker check. A week with no check counts as zero. */
-function yearPay(list){const l=(list||[]).filter(c=>c.payDate&&+c.net>0);if(!l.length)return null;
- const to=l.reduce((a,c)=>c.payDate>a?c.payDate:a,''),cut=iso(addD(pd(to),-364)),w=l.filter(c=>c.payDate>cut&&c.payDate<=to),from=w.reduce((a,c)=>c.payDate<a?c.payDate:a,to);
- const weeks=Math.min(52,Math.round((pd(to)-pd(from))/6048e5)+1),total=r2(w.reduce((a,c)=>a+(+c.net),0));return{avg:r2(total/weeks),total,n:w.length,weeks,from,to}}
-function avgPayCard(){let j=null;try{j=JSON.parse(TPRAW)}catch(e){}
- const y=yearPay(j&&Array.isArray(j.checks)?j.checks:null)||S.tpYear;if(!y)return'';
- const d=x=>pd(x).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
- return `<div class="tile" id="avgPayCard" style="margin:10px 0"><div class="l">Average weekly pay, ${y.weeks>=52?'last 52 weeks':'last '+y.weeks+' week'+(y.weeks>1?'s':'')}</div><div class="v pos">${money(y.avg)}</div><div class="note">Take-home: ${money(y.total)} from ${y.n} check${y.n>1?'s':''}, ${d(y.from)} to ${d(y.to)}</div></div>`}
+/* Average weekly take-home pay. Weeks with no pay, and vacation-size weeks over 1.5 times the typical (median) week, are left out. */
+function payAvg(list,from,to){const wk={};list.forEach(c=>{if(c.payDate<from||c.payDate>to)return;const k=iso(weekStartOf(pd(c.payDate)));wk[k]=r2((wk[k]||0)+(+c.net))});
+ const keys=Object.keys(wk).sort();if(!keys.length)return null;const v=keys.map(k=>wk[k]).sort((a,b)=>a-b),m=Math.floor(v.length/2),med=v.length%2?v[m]:(v[m-1]+v[m])/2,cap=v.length>=4?med*1.5:Infinity;
+ const used=v.filter(x=>x<=cap),total=r2(used.reduce((a,x)=>a+x,0)),first=list.reduce((a,c)=>c.payDate>=from&&c.payDate<a?c.payDate:a,to);
+ const span=Math.round((pd(to)-weekStartOf(pd(first)))/6048e5-0.4)+1;
+ return{avg:r2(total/used.length),total,weeks:used.length,high:v.length-used.length,zero:Math.max(0,span-v.length),from:first,to}}
+/* A change in the letters in front of the check number marks a new employer. The first check there is skipped as a part week. */
+function jobStartAuto(l){const pre=c=>String(c.checkNo||'').replace(/[0-9]/g,''),last=l.reduce((a,c)=>!a||c.payDate>a.payDate?c:a,null),p=last?pre(last):'';
+ if(!p||l.every(c=>pre(c)===p))return'';const f=l.filter(c=>pre(c)===p).reduce((a,c)=>c.payDate<a?c.payDate:a,last.payDate);return iso(addD(pd(f),7))}
+function payStats(list){const l=(list||[]).filter(c=>c.payDate&&+c.net>0&&c.payDate<=iso(addD(today(),7)));if(!l.length)return null;
+ const to=l.reduce((a,c)=>c.payDate>a?c.payDate:a,''),jf=S.jobFrom||jobStartAuto(l);
+ return{y:payAvg(l,iso(addD(pd(to),-363)),to),j:jf?payAvg(l,jf,to):null}}
+function avgPayCard(){let p=null;try{p=JSON.parse(TPRAW)}catch(e){}
+ const here=!!(p&&Array.isArray(p.checks)),st=(here?payStats(p.checks):null)||S.tpYear;if(!st||!st.y)return'';
+ const d=x=>pd(x).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),n=(c,w)=>c+' '+w+(c===1?'':'s');
+ const tile=(title,a,extra)=>`<div class="tile"><div class="l">${title}</div>${a?`<div class="v pos">${money(a.avg)}</div><div class="note">Take-home over ${n(a.weeks,'week')}, ${d(a.from)} to ${d(a.to)}${a.high||a.zero?'. Left out: '+[a.high?n(a.high,'high vacation week'):'',a.zero?n(a.zero,'week')+' with no pay':''].filter(Boolean).join(', '):''}</div>`:'<div class="note">No checks on or after that date yet.</div>'}${extra||''}</div>`;
+ const btn=here?'<button class="b" data-act="jobfrom" style="margin-top:8px">Set new job start date</button>':'';
+ return `<div class="tiles" id="avgPayCard" style="margin:10px 0">${tile('Average weekly pay, last 52 weeks',st.y)}${st.j||S.jobFrom||here?tile('Average weekly pay, new job',st.j,btn):''}</div>`}
+async function setJobFrom(){const r=await dialog({title:'New job start date',body:`<label>Average checks paid on or after<input name="d" type="date" value="${esc(S.jobFrom||'')}"></label><p class="note">Leave blank to work it out from your check numbers. To skip a short first week, pick the date of your first full paycheck.</p>`});
+ if(!r)return;S.jobFrom=r.v.d||'';save();TPRAW='';applyTrackerPay()}
 function payCard(){let j=null;try{j=JSON.parse(TPRAW)}catch(e){}
  const list=((j&&Array.isArray(j.checks))?j.checks:[]).filter(c=>c.payDate&&+c.net>0),f=(j&&j.focus)||{};
  const c=list.find(x=>String(x.checkNo)===String(f.checkNo)&&x.payDate===f.payDate)||list.slice().sort((a,b)=>a.payDate<b.payDate?1:-1)[0];
@@ -1360,7 +1372,7 @@ async function applyTrackerPay(){try{if(window.__bg)return;if(locked){setTimeout
  const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(nearWeek(c.payDate));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
  S.trackerPay=S.trackerPay||{};let n=0;
  const srt=j.checks.filter(c=>c.payDate&&+c.net>0).sort((a,b)=>a.payDate<b.payDate?1:-1),rec=srt.slice(0,4).map(c=>+c.net),lw=srt.length?iso(nearWeek(srt[0].payDate)):'';
- const yr=yearPay(j.checks);
+ const yr=payStats(j.checks);
  if(JSON.stringify(rec)!==JSON.stringify(S.tpRecent||[])||lw!==(S.tpLastWi||'')||JSON.stringify(yr)!==JSON.stringify(S.tpYear||null)){S.tpRecent=rec;S.tpLastWi=lw;S.tpYear=yr;save();render()}
  Object.keys(S.trackerPay).forEach(k=>{if(byWeek[k])return;const cur=S.weekPay[k];if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-S.trackerPay[k])<0.005)delete S.weekPay[k];delete S.trackerPay[k];n++});const first=weekStartOf(pd(S.startDate||'2026-12-01'));
  Object.keys(byWeek).forEach(wi=>{if(pd(wi)<first)return;const v=byWeek[wi].net,prev=S.trackerPay[wi],cur=S.weekPay[wi];
