@@ -144,7 +144,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 
 <section id="weeks" class="sec">
  <div class="bar noprint"><label class="muted">Year <select class="ysel"></select></label><label class="muted">Month <select id="msel"></select></label>
-  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button><button class="b" id="payJump" title="Jump to the week of your newest paycheck from Pay Tracker">Latest paycheck</button>
+  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button><button class="b" id="matchBtn" title="Make a week match what your bank shows">What's in checking now</button><button class="b" id="payJump" title="Jump to the week of your newest paycheck from Pay Tracker">Latest paycheck</button>
   <button class="b" id="ptBtn2">Open Pay Tracker</button> <span class="dd" id="ddWrap"><button class="b" id="ddBtn" aria-haspopup="true" aria-expanded="false">Print and export &#9662;</button><div class="ddp" id="ddPop" hidden><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button><button class="b" id="csvBtn">Export month (CSV)</button></div></span></div>
  <div id="weekAlert"></div>
  <div class="weeks" id="weekGrid"></div>
@@ -544,11 +544,51 @@ async function moveOcc(key){
  save();
 }
 async function confirmDeposit(wi){const w=W.find(x=>String(x.wi)===String(wi));if(!w)return;const r=await dialog({title:'Confirm deposit',body:`<p class="muted">Enter the amount that actually arrived for the week of ${fmt(w.start)}. Expected: ${money(w.pay)}.</p><label>Actual amount<input name="a" type="number" step="0.01" value="${w.pay}"></label>${depBanks().length&&!depFor(wi,'')?`<label>Add it to a bank balance<select name="b"><option value="">No, leave balances alone</option>${depOpts()}</select></label>`:''}`,ok:'Apply'});if(!r||r.v.a==='')return;S.weekPay[wi]=r.v.a;(S.depDone=S.depDone||{})[wi]=true;if(r.v.b)addDeposit(r.v.b,num(r.v.a),wi,'');save();toast('Deposit confirmed: '+money(num(r.v.a))+'. Showing the next paycheck.',undo)}
+/* Match a week to the real checking balance: works out the week's starting balance so Remaining equals what will be left. */
+async function matchBank(){
+ const t=today(),curS=weekStartOf(t),nxtS=addD(curS,7),list=computeWeeksFor(nxtS),cur=list.find(w=>w.wi===iso(curS)),nxt=list.find(w=>w.wi===iso(nxtS));
+ if(!nxt){toast('Your weeks have not started yet.');return}
+ const banks=S.accounts.filter(a=>a.type==='bank'),bk=banks.find(a=>a.id===S.matchBank)||banks.find(a=>/check/i.test(a.name||''))||banks[0];
+ const defNext=!cur||(S.weekPay[nxt.wi]!==undefined&&S.weekPay[nxt.wi]!==''&&Math.round((nxtS-t)/864e5)<=2);
+ const cash=w=>w.bills.filter(b=>!b.noncash);
+ const info=wi=>{const w=wi===nxt.wi?nxt:cur,isNext=w===nxt;
+  const inc=[];if(w.pay)inc.push({label:'Paycheck for this week',amt:w.pay,on:!isNext||(S.weekPay[w.wi]!==undefined&&S.weekPay[w.wi]!=='')});
+  w.vas.forEach(v=>{if(v.amt)inc.push({label:'VA benefits ('+fmt(v.date)+')',amt:v.amt,on:v.date<=t})});
+  w.extra.forEach(x=>{if(num(x.amount))inc.push({label:x.label||'Extra income',amt:num(x.amount),on:pd(x.date)<=t})});
+  const out=cash(w).map(b=>({b,on:!S.paid[b.key],prev:false}));
+  if(isNext&&cur)cash(cur).filter(b=>!S.paid[b.key]&&b.kind!=='goal').forEach(b=>out.push({b,on:b.d>=t,prev:true}));
+  out.sort((a,b)=>a.b.d-b.b.d);return{w,inc,out}};
+ const row=(n,on,label,amt)=>`<label style="display:flex;flex-direction:row;gap:8px;align-items:center;margin:6px 0;text-align:left"><input type="checkbox" name="${n}" ${on?'checked':''} style="width:18px;height:18px;flex:none;margin:0"><span style="flex:1;min-width:0">${label}</span><span>${money(amt)}</span></label>`;
+ const lists=wi=>{const d=info(wi);return`<p><b>Already in that balance</b></p>${d.inc.map((x,i)=>row('i'+i,x.on,esc(x.label),x.amt)).join('')||'<p class="muted">No income this week.</p>'}
+  <p><b>Still to come out of it</b> <span class="note">(untick anything the bank has already taken)</span></p><div style="max-height:30vh;overflow:auto">${d.out.map((x,i)=>row('o'+i,x.on,esc(x.b.name)+' <span class="note">'+fmt(x.b.d)+(x.prev?', last week':'')+'</span>',x.b.amt)).join('')||'<p class="muted">No bills this week.</p>'}</div>`};
+ const calc=(wi,v)=>{const d=info(wi),bal=num(v.bal);let got=0,paidOut=0,prevDue=0,coming=0,later=0;
+  d.inc.forEach((x,i)=>{if(v['i'+i])got+=x.amt;else later+=x.amt});
+  d.out.forEach((x,i)=>{const on=v['o'+i];if(on)coming+=x.b.amt;if(x.prev){if(on)prevDue+=x.b.amt}else if(!on)paidOut+=x.b.amt});
+  const start=r2(bal-got+paidOut-prevDue);return{start,coming:r2(coming),later:r2(later),left:r2(bal-coming+later)}};
+ const first=defNext?nxt.wi:cur.wi;
+ const pr=dialog({title:"What's in checking now",ok:'Match',body:`
+  ${banks.length?`<label>Account<select name="acct">${banks.map(a=>`<option value="${a.id}" ${a===bk?'selected':''}>${esc(a.name||'Bank account')}</option>`).join('')}</select></label>`:''}
+  <label>Balance the bank shows right now<input name="bal" type="number" step="0.01" value="${bk?num(bk.balance):''}"></label>
+  <label>Week to match<select name="wk">${cur?`<option value="${cur.wi}" ${first===cur.wi?'selected':''}>This week (${fmt(cur.start)} - ${fmt(cur.end)})</option>`:''}<option value="${nxt.wi}" ${first===nxt.wi?'selected':''}>Next week (${fmt(nxt.start)} - ${fmt(nxt.end)})</option></select></label>
+  <div id="mbLists">${lists(first)}</div>
+  <p id="mbOut" style="font-size:1.1em;font-weight:700"></p>
+  ${banks.length?row('upd',true,'Also save this as the account balance',0).replace(/<span>[^<]*<\/span><\/label>$/,'</label>'):''}`});
+ const o=[...document.querySelectorAll('.ov')].pop(),q=n=>o.querySelector('[name="'+n+'"]');
+ const vals=()=>Object.fromEntries([...o.querySelectorAll('[name]')].map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));
+ const show=()=>{const v=vals(),el=o.querySelector('#mbOut');if(v.bal===''){el.textContent='Enter your balance to see what will be left.';return}const c=calc(v.wk,v);el.textContent='Left after these bills: '+money(c.left)+(c.later?' (includes '+money(c.later)+' still to arrive)':'')};
+ o.addEventListener('input',e=>{if(e.target.name==='acct'){const a=banks.find(x=>x.id===e.target.value);q('bal').value=a?num(a.balance):''}if(e.target.name==='wk')o.querySelector('#mbLists').innerHTML=lists(e.target.value);show()});
+ show();
+ const r=await pr;if(!r)return;const v=r.v;if(v.bal===''){toast('No balance entered, so nothing changed.');return}
+ const c=calc(v.wk,v);S.anchors[v.wk]=String(c.start);
+ const a=banks.find(x=>x.id===v.acct);if(a){S.matchBank=a.id;if(v.upd){a.balance=String(r2(num(v.bal)));if(num(v.bal)>num(a.startBal))a.startBal=a.balance}}
+ save();toast('Week of '+fmt(pd(v.wk))+' now shows '+money(c.left)+' remaining.',undo);
+}
+function computeWeeksFor(last){const y=S.year;S.year=Math.max(last.getFullYear(),y);const w=computeWeeks();S.year=y;return w}
 async function adjustWeek(wi){
  const w=W.find(x=>x.wi===wi);if(!w)return;
  const r=await dialog({title:'Adjust week of '+fmt(w.start),body:`
   <label>Balance at start of this week<input name="bal" type="number" step="0.01" value="${S.anchors[wi]??''}" placeholder="${w.prevAuto.toFixed(2)}"></label>
-  <p class="note">Enter your real balance to reset the running total from this week forward. Leave blank to use the calculated carry-over.</p>
+  <p class="note">This is the amount before this week's paycheck and bills, not what the bank shows today. To use today's bank figure, use "What's in checking now" at the top of the Weekly page. Leave blank to use the calculated carry-over.</p>
   <label>Pay for this week only<input name="pay" type="number" step="0.01" value="${S.weekPay[wi]??''}" placeholder="${payFor(wi).adj?'':payFor(wi).v.toFixed(2)}"></label>
   <label>Add extra income - label<input name="xl" placeholder="Overtime, refund..."></label>
   <label>Add extra income - amount<input name="xa" type="number" step="0.01"></label>`});
@@ -789,7 +829,7 @@ $('#saveBtn').onclick=async()=>{const b=$('#saveBtn'),m=$('#saveMsg');b.disabled
  b.disabled=false};
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#lockBtn').onclick=lockNow;
 $('#vWeeks').onclick=()=>{S.view='weeks';save()};$('#vMonth').onclick=()=>{S.view='month';save()};
-$('#payJump').onclick=payJump;
+$('#payJump').onclick=payJump;$('#matchBtn').onclick=matchBank;
 $('#todayBtn').onclick=()=>{if(!goToday(true))return;save();setTimeout(()=>{const c=document.querySelector('#weeks .wk.cur')||document.querySelector('.wk.cur');if(!c){toast('This week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800)},80)};
 $('#pwSet').onclick=setPassword;$('#pwOff').onclick=removePassword;
 const perYear=a=>a.freq==='weekly'?52:a.freq==='biweekly'?26:12,stepDays=a=>a.freq==='weekly'?7:a.freq==='biweekly'?14:0;
