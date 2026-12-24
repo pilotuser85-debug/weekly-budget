@@ -666,8 +666,8 @@ function renderWeeks(){
   <div class="row co"><span>Carried over${w.anchored?' <span class=note>(set manually)</span>':''}</span><span>${money(w.prev)}</span></div>
   <div class=row><span>${(S.payFreq||'weekly')==='weekly'?'Weekly pay':'Paycheck'}${w.payAdj?' <span class=note>(adjusted)</span>':''}${!w.payAdj&&w.payHits===0?' <span class=note>(none this week)</span>':''}${w.payHits>1?' <span class=note>('+w.payHits+' paychecks)</span>':''}</span><span>${money(w.pay)}</span></div>
   ${w.goalDone&&w.goalDone.length?`<div class="row va"><span>Goal reached: ${esc(w.goalDone.join(', '))}</span><span></span></div>`:''}
-  ${w.va?`<div class="row va"><span>VA benefits (${fmt(w.vaDate)})</span><span>+${money(w.va)}</span></div>`:''}
-  ${w.extra.map(x=>`<div class="row va"><span>${esc(x.label)}</span><span>+${money(num(x.amount))}</span></div>`).join('')}
+  ${w.va?`<div class="row va"><span>VA benefits (${fmt(w.vaDate)})</span><span>${signed(w.va)}</span></div>`:''}
+  ${w.extra.map(x=>`<div class="row va"><span>${esc(x.label)}</span><span>${signed(num(x.amount))}</span></div>`).join('')}
   <div class="row t"><span>Expected balance</span><span>${money(w.expected)}</span></div>
   ${bankRows(w,'exp')}
   ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||b.kind==='charge'?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':'<b class="dy">'+dayLbl(b.d)+'</b> '}${esc(b.name)}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.noncash?'Card charge (not cash)':b.amt<0?'Income':esc(b.cat)}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class="ba${b.amt<0?' pos':''}">${b.amt<0?'+'+money(-b.amt):money(b.amt)}</span>${b.nodate?'<span></span>':`<span class=mvs><button class=mv data-k="${esc(b.key)}" title="Move to another date" aria-label="Move bill">&harr;</button><button class=mv data-k="${esc(b.key)}" data-amt=1 title="Change this payment amount" aria-label="Change amount">$</button></span>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
@@ -1253,6 +1253,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
 var TPRAW='';
 /* Home page card: newest Pay Tracker check, the week it counts in and what is left after that week's bills. */
+/* Money with one leading sign: +$5.00 or -$5.00. */
+function signed(v){return(v<0?'-':'+')+money(Math.abs(v))}
 function payCard(){let j=null;try{j=JSON.parse(TPRAW)}catch(e){}
  const list=((j&&Array.isArray(j.checks))?j.checks:[]).filter(c=>c.payDate&&+c.net>0),f=(j&&j.focus)||{};
  const c=list.find(x=>String(x.checkNo)===String(f.checkNo)&&x.payDate===f.payDate)||list.slice().sort((a,b)=>a.payDate<b.payDate?1:-1)[0];
