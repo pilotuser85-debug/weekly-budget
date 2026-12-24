@@ -134,7 +134,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <span style="margin-left:auto;display:flex;gap:8px;align-items:center;position:relative">
 <span class="gsw" id="gsw"><input id="gs" placeholder="Search" aria-label="Search" style="width:130px"><button type="button" id="gsx" aria-label="Clear search" title="Clear search">&times;</button></span>
 <span id="saved" aria-live="polite"></span><button class="b" id="menuBtn" aria-haspopup="true" aria-expanded="false">Menu</button>
-<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="menuRecon" role="menuitem">Reconcile balance</button><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="ptBtn" role="menuitem">Open Pay Tracker</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
+<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="menuRecon" role="menuitem">Reconcile balance</button><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
 </span>
 </header>
 <main>
@@ -143,8 +143,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 
 <section id="weeks" class="sec">
  <div class="bar noprint"><label class="muted">Year <select class="ysel"></select></label><label class="muted">Month <select id="msel"></select></label>
-  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button><button class="b" id="payJump" title="Jump to the week of your newest paycheck from Pay Tracker">Latest paycheck</button>
-  <button class="b" id="ptBtn2">Open Pay Tracker</button> <span class="dd" id="ddWrap"><button class="b" id="ddBtn" aria-haspopup="true" aria-expanded="false">Print and export &#9662;</button><div class="ddp" id="ddPop" hidden><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button><button class="b" id="csvBtn">Export month (CSV)</button></div></span></div>
+  <span class="seg noprint"><button class="b" id="vWeeks">Weeks</button><button class="b" id="vMonth">Full month</button></span><button class="b" id="todayBtn">This week</button>
+  <span class="dd" id="ddWrap"><button class="b" id="ddBtn" aria-haspopup="true" aria-expanded="false">Print and export &#9662;</button><div class="ddp" id="ddPop" hidden><button class="b" id="printBtn">Print</button><button class="b" id="repBtn">Print month report</button><button class="b" id="repPdf" style="display:none">Save report as PDF</button><button class="b" id="csvBtn">Export month (CSV)</button></div></span></div>
  <div id="weekAlert"></div>
  <div class="weeks" id="weekGrid"></div>
  <div id="monthView" style="display:none"></div>
@@ -538,7 +538,7 @@ async function adjustWeek(wi){
 
 /* ---------- payoff ---------- */
 function payoff(a){const bal=num(a.balance),p=num(a.payment)*(a.freq==='biweekly'?26/12:a.freq==='weekly'?52/12:1),apr=num(a.apr);if(bal<=0)return{txt:'Paid off',int:0};if(!p)return null;
- let b=bal,int=0,n=0;const lr=loanRate(a),r=lr!==null?lr:apr/1200;if(r>0&&p<=b*r)return{txt:'Payment below interest',int:0};
+ let b=bal,int=0,n=0;const lr=loanRate(a),r=lr!==null?lr*perYear(a)/12:apr/1200;if(r>0&&p<=b*r)return{txt:'Payment below interest',int:0};
  while(b>0.005&&n<720){const i=b*r;int+=i;b=b+i-p;n++}
  if(a.type==='loan'&&a.endDate&&n<720){const E=pd(a.endDate);return{txt:MN[E.getMonth()]+' '+E.getFullYear(),int}}
  if(n>=720)return{txt:'30+ years',int};const d=new Date();d.setMonth(d.getMonth()+n);return{txt:MN[d.getMonth()]+' '+d.getFullYear(),int}}
@@ -763,18 +763,28 @@ $('#saveBtn').onclick=async()=>{const b=$('#saveBtn'),m=$('#saveMsg');b.disabled
  b.disabled=false};
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;$('#lockBtn').onclick=lockNow;
 $('#vWeeks').onclick=()=>{S.view='weeks';save()};$('#vMonth').onclick=()=>{S.view='month';save()};
-$('#payJump').onclick=payJump;
 $('#todayBtn').onclick=()=>{if(!goToday(true))return;save();setTimeout(()=>{const c=document.querySelector('#weeks .wk.cur')||document.querySelector('.wk.cur');if(!c){toast('This week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800)},80)};
 $('#pwSet').onclick=setPassword;$('#pwOff').onclick=removePassword;
-function loanRate(a){if(a.type!=='loan'||!a.firstPay||!a.endDate||!num(a.orig)||!num(a.payment)||(a.freq||'monthly')!=='monthly')return null;
- const E=pd(a.endDate),F=pd(a.firstPay),m=num(a.payment),orig=num(a.orig),N=(E.getFullYear()-F.getFullYear())*12+E.getMonth()-F.getMonth()+1;
+const perYear=a=>a.freq==='weekly'?52:a.freq==='biweekly'?26:12,stepDays=a=>a.freq==='weekly'?7:a.freq==='biweekly'?14:0;
+const daysBetween=(x,y)=>Math.round((y-x)/864e5);
+/* interest rate per payment period that makes the contract schedule pay off the original amount */
+function loanRate(a){if(a.type!=='loan'||!a.firstPay||!a.endDate||!num(a.orig)||!num(a.payment))return null;
+ const E=pd(a.endDate),F=pd(a.firstPay),m=num(a.payment),orig=num(a.orig),st=stepDays(a),N=st?Math.floor(daysBetween(F,E)/st)+1:(E.getFullYear()-F.getFullYear())*12+E.getMonth()-F.getMonth()+1;
  if(N<2||m*N<=orig)return null;const pv=x=>x?m*(1-Math.pow(1+x,-N))/x:m*N;let lo=0,hi=0.1;for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(pv(mid)>orig)lo=mid;else hi=mid}return(lo+hi)/2}
+/* next payment date on or after today, or null */
+function nextDue(a){const t=today(),st=stepDays(a),E=a.endDate?pd(a.endDate):null;let d=null;
+ if(a.paidOff)return null;
+ if(st){let an=a.firstPay?pd(a.firstPay):null;if(!an&&num(a.dueDay)){const b=pd(S.startDate||'2026-12-01');an=new Date(b.getFullYear(),b.getMonth(),Math.min(num(a.dueDay),dim(b.getFullYear(),b.getMonth())))}
+  if(!an)return null;d=an<t?addD(an,Math.ceil(daysBetween(an,t)/st)*st):an}
+ else{if(!num(a.dueDay))return null;const on=i=>{const f=new Date(t.getFullYear(),t.getMonth()+i,1);return new Date(f.getFullYear(),f.getMonth(),Math.min(num(a.dueDay),dim(f.getFullYear(),f.getMonth())))};d=on(0)<t?on(1):on(0)}
+ return E&&d>E?null:d}
 function loanBar(a){const miss=[];if(!num(a.orig))miss.push('original amount');if(String(a.apr==null?'':a.apr).trim()===''&&!a.firstPay)miss.push('APR');if(!num(a.payment))miss.push('payment');if(!a.endDate)miss.push('end date');
  if(miss.length)return ` <div class="note nfo" title="Fill these in on Accounts and Bills">Needs info: ${miss.join(', ')}</div>`;
  const orig=num(a.orig),bal=num(a.balance),pct=Math.max(0,Math.min(100,(orig-bal)/orig*100));
- const t=today(),E=pd(a.endDate),m=num(a.payment)*mEq(a);let r=num(a.apr)/1200,rem=0;
- {const x=loanRate(a);if(x!==null)r=x}
- if(E>=t){if(num(a.dueDay)&&(a.freq||'monthly')==='monthly'){for(let i=0;i<700;i++){const y=t.getFullYear(),mo=t.getMonth()+i,d=new Date(y,mo,Math.min(num(a.dueDay),dim(y+Math.floor(mo/12),((mo%12)+12)%12)));if(d>E)break;if(d>=t)rem++}}else rem=Math.round((E-t)/864e5/(365.25/12))}
+ const t=today(),E=pd(a.endDate),st2=stepDays(a),sched=st2&&a.firstPay,m=sched?num(a.payment):num(a.payment)*mEq(a);let r=num(a.apr)/100/(sched?perYear(a):12),rem=0;
+ {const x=loanRate(a);if(x!==null)r=sched||!st2?x:x*perYear(a)/12}
+ if(sched){const F=pd(a.firstPay),from=F>t?F:t;let d=addD(F,Math.ceil(daysBetween(F,from)/st2)*st2);for(;d<=E;d=addD(d,st2))rem++}
+ else if(E>=t){if(num(a.dueDay)&&(a.freq||'monthly')==='monthly'){for(let i=0;i<700;i++){const y=t.getFullYear(),mo=t.getMonth()+i,d=new Date(y,mo,Math.min(num(a.dueDay),dim(y+Math.floor(mo/12),((mo%12)+12)%12)));if(d>E)break;if(d>=t)rem++}}else rem=Math.round((E-t)/864e5/(365.25/12))}
  const exp=rem<=0?0:(r?m*(1-Math.pow(1+r,-rem))/r:m*rem),diff=exp-bal;
  const st=bal<=0.005?'Paid off':E<t?'Past end date':Math.abs(diff)<Math.max(5,orig*0.005)?'On schedule':diff>0?money(diff)+' ahead of schedule':money(-diff)+' behind schedule';
  return ` <span class=note>${Math.round(pct)}% paid, ${st}</span><div class=prog style="width:120px"><i style="width:${pct}%"></i></div>`}
@@ -786,9 +796,9 @@ async function updateBalances(type){const L=S.accounts.filter(a=>a.type===type);
 const sameAcct=(a,o)=>a.type===o.type&&(a.name||'').toLowerCase()===(o.name||'').toLowerCase()&&(!(a.last4&&o.last4)||a.last4===o.last4);
 const A_SORTS=[['','As entered'],['name','Name'],['bal','Balance (high first)'],['ball','Balance (low first)'],['due','Due date'],['avail','Available balance (most first)'],['availl','Available balance (least first)']];
 const aSortSel=()=>`<select class="aSortSel" title="Sort cards and loans">${A_SORTS.map(([v,l])=>`<option value="${v}" ${(S.aSort||'')===v?'selected':''}>Sort: ${l}</option>`).join('')}</select>`;
-function accSort(arr){const m=S.aSort;if(!m)return arr;const avail=a=>a.type==='credit'&&num(a.limit)?num(a.limit)-num(a.balance):null,due=a=>num(a.dueDay)||99;
+function accSort(arr){const m=S.aSort;if(!m)return arr;const avail=a=>a.type==='credit'&&num(a.limit)?num(a.limit)-num(a.balance):null,due=a=>{const d=nextDue(a);return d?d.getTime():Infinity};
  const nz=(x,y,f)=>x===null&&y===null?0:x===null?1:y===null?-1:f(x,y);
- const C={name:(a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}),bal:(a,b)=>num(b.balance)-num(a.balance),ball:(a,b)=>num(a.balance)-num(b.balance),due:(a,b)=>due(a)-due(b),avail:(a,b)=>nz(avail(a),avail(b),(x,y)=>y-x),availl:(a,b)=>nz(avail(a),avail(b),(x,y)=>x-y)}[m];
+ const C={name:(a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}),bal:(a,b)=>num(b.balance)-num(a.balance),ball:(a,b)=>num(a.balance)-num(b.balance),due:(a,b)=>nz(isFinite(due(a))?due(a):null,isFinite(due(b))?due(b):null,(x,y)=>x-y),avail:(a,b)=>nz(avail(a),avail(b),(x,y)=>y-x),availl:(a,b)=>nz(avail(a),avail(b),(x,y)=>x-y)}[m];
  return C?arr.slice().sort((a,b)=>C(a,b)||(a.name||'').localeCompare(b.name||'')):arr}
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('aSortSel')){S.aSort=e.target.value;save()}});
 const formObj=f=>Object.fromEntries([...f.querySelectorAll('[name]')].map(e=>[e.name,e.name==='last4'?e.value.replace(/\D/g,'').slice(0,4):e.value]));
@@ -1237,34 +1247,6 @@ function pushWidget(){try{if(!(window.AndroidBridge&&AndroidBridge.setWidget)||l
  AndroidBridge.setWidget(JSON.stringify({wk:cw?'Week of '+fmt(cw.start):'This week',rem:cw?money(cw.rem):'',neg:cw?cw.rem<0:false,bills:l}))}catch(e){}}
 function applyPendingPaid(){try{if(!(window.AndroidBridge&&AndroidBridge.takePaid))return;const ks=JSON.parse(AndroidBridge.takePaid()||'[]');if(!ks.length)return;const t=today();occurrences(addD(t,-5),addD(t,40)).forEach(o=>{OCC[o.key]=o});let n=0;ks.forEach(k=>{if(OCC[k]&&!S.paid[k]){applyPaid(OCC[k],false);n++}});if(n){save();toast(n+' bill'+(n>1?'s':'')+' marked paid from the notification.')}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyPendingPaid()});
-/* Pay Tracker link: pulls each week's net pay from the Pay Tracker app and fills in that week's pay. A pay amount you typed in yourself is never overwritten. */
-async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
-async function applyTrackerPay(){try{if(locked||window.__bg)return;const raw=await readTrackerPay();if(!raw)return;const j=JSON.parse(raw);if(!j||!Array.isArray(j.checks))return;
- const byWeek={};j.checks.forEach(c=>{if(!c.payDate||!(+c.net>0))return;const wi=iso(nearWeek(c.payDate));(byWeek[wi]=byWeek[wi]||{net:0,n:[]});byWeek[wi].net=r2(byWeek[wi].net+(+c.net));byWeek[wi].n.push(c.checkNo)});
- S.trackerPay=S.trackerPay||{};let n=0;
- Object.keys(S.trackerPay).forEach(k=>{if(byWeek[k])return;const cur=S.weekPay[k];if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-S.trackerPay[k])<0.005)delete S.weekPay[k];delete S.trackerPay[k];n++});const first=weekStartOf(pd(S.startDate||'2026-12-01'));
- Object.keys(byWeek).forEach(wi=>{if(pd(wi)<first)return;const v=byWeek[wi].net,prev=S.trackerPay[wi],cur=S.weekPay[wi];
-  const manual=cur!==undefined&&cur!==''&&!(prev!==undefined&&Math.abs(num(cur)-prev)<0.005);
-  if(manual)return;
-  if(cur!==undefined&&cur!==''&&Math.abs(num(cur)-v)<0.005&&prev===v)return;
-  S.weekPay[wi]=String(v);S.trackerPay[wi]=v;n++});
- if(n){save();render();toast('Pay for '+n+' week'+(n>1?'s':'')+' filled in from Pay Tracker.')}
- trackerFocus(j,false)}catch(e){}}
-/* The week whose start day is closest to the pay date (a Thursday check belongs to the week starting the next day). */
-function nearWeek(payDate){const d=pd(payDate),a=weekStartOf(d),b=addD(a,7);return (d-a)<=(b-d)?a:b}
-/* Jump to the week that holds the newest paycheck saved in Pay Tracker. Runs by itself when a new check shows up, and from the Latest paycheck button. */
-function trackerFocus(j,force){const f=j&&j.focus;if(!f||!f.payDate){if(force)toast('No paycheck found from Pay Tracker yet.');return false}
- const key=f.checkNo+'|'+f.payDate;
- if(!force){if(S.lastFocus===key)return false;const wasFirst=S.lastFocus===undefined;S.lastFocus=key;save();if(wasFirst)return false}
- const ws=nearWeek(f.payDate);if(ws<weekStartOf(pd(S.startDate||'2026-12-01'))){if(force)toast('That paycheck is before your starting week.');return false}
- const dd=S.splitMonth==='majority'?addD(ws,3):ws;S.year=dd.getFullYear();S.month=dd.getMonth();S.view='weeks';save();render();
- const wi=iso(ws);setTimeout(()=>{const c=document.querySelector('.wk[data-wi="'+wi+'"]');if(!c){if(force)toast('That week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800);if(force)toast('Paycheck '+f.checkNo+' lands in the week of '+fmt(ws)+'.')},120);return true}
-async function payJump(){const raw=await readTrackerPay();if(!raw){toast('Pay Tracker has not shared any pay yet.');return}try{trackerFocus(JSON.parse(raw),true)}catch(e){toast('Could not read Pay Tracker data.')}}
-async function openTracker(){try{let ok=false;if(window.api&&api.openTracker)ok=await api.openTracker();else if(window.AndroidBridge&&AndroidBridge.openTracker)ok=AndroidBridge.openTracker();else{toast('Pay Tracker opens from the Windows and Android apps.');return}
- if(!ok)toast('Pay Tracker is not installed on this device.')}catch(e){toast('Could not open Pay Tracker.')}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyTrackerPay()});window.addEventListener('focus',()=>applyTrackerPay());setTimeout(applyTrackerPay,1500);
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#ptBtn,#ptBtn2');if(t)openTracker()});
-
 setTimeout(applyPendingPaid,900);
 if(window.AndroidBridge){
  const fab=document.createElement('button');fab.id='fab';fab.setAttribute('aria-label','Quick add');fab.textContent='+';document.body.appendChild(fab);
