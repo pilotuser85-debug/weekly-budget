@@ -756,6 +756,18 @@ async function markPaid(key,on){
    if(r.v.b){it.bank=r.v.b;o.bank=r.v.b}else it.noBank=true}
  }
  togglePaid(key,on);return true}
+/* Turn off "keep balance until cleared" and deal with the payments already waiting */
+async function stopPending(){
+ const L=Object.entries(S.paid).filter(([,r])=>r.pend);
+ const off=()=>{S.pendingOn=false;initForms();save()};
+ if(!L.length){off();return}
+ const r=await dialog({title:'Lower balance when checked',ok:'Apply',body:`<p class="note">Ticked payments below come off your bank balance now. Untick any your balance already shows as taken, so they are not taken twice.</p><div style="max-height:45vh;overflow:auto">${L.map(([k,v],i)=>`<label style="display:flex;flex-direction:row;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" name="p${i}" checked style="width:18px;height:18px;flex:none;margin:0"><span style="flex:1;min-width:0">${esc(v.name||k)} <span class="note">${v.due?fmt(pd(v.due)):''}</span></span><span>${money(num(v.pendAmt))}</span></label>`).join('')}</div>`});
+ if(!r){initForms();return}
+ let took=0;
+ L.forEach(([k],i)=>{const v=S.paid[k];if(!v||!v.pend)return;const bk=S.accounts.find(x=>x.id===v.pend);
+  if(bk){const amt=num(v.pendAmt);if(r.v['p'+i]){bk.balance=String(r2(num(bk.balance)-amt));took+=amt}v.bank=bk.id;v.bankAmt=amt}
+  delete v.pend;delete v.pendAmt});
+ off();toast(money(took)+' taken off. Checked items now lower the balance right away.',undo)}
 /* Money that left the bank for something that is not in the app */
 async function moneyOut(){
  const banks=S.accounts.filter(a=>a.type==='bank');if(!banks.length)return toast('Add a bank account first');
@@ -833,7 +845,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   if(arr==='accounts'&&k==='balance'&&num(v)>num(x.startBal))x.startBal=v;
   if(arr==='accounts'&&k==='balance'&&x.type==='loan'){if(v!==''&&num(v)<=0)x.paidOff=iso(today());else delete x.paidOff}
   save()}
- else if(t.classList.contains('pk')){markPaid(t.dataset.k,t.checked).then(ok=>{if(ok)toast(t.checked?'Marked paid':'Unmarked',undo);else t.checked=false})}
+ else if(t.classList.contains('pk')){markPaid(t.dataset.k,t.checked).then(ok=>{if(ok)toast(t.checked?((S.paid[t.dataset.k]||{}).pend?'Marked paid. Bank balance not lowered yet, see the notice on Home.':'Marked paid'):'Unmarked',undo);else t.checked=false})}
  else if(t.classList.contains('ysel')){S.year=+t.value;{const ms=W.filter(w=>w.start.getFullYear()==S.year||wD(w).getFullYear()==S.year).map(w=>wD(w)).filter(d=>d.getFullYear()==S.year).map(d=>d.getMonth());S.month=ms.length?Math.min(...ms):0;if(S.year===new Date().getFullYear()&&ms.includes(new Date().getMonth()))S.month=new Date().getMonth()}save()}
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -1081,6 +1093,7 @@ function renderMore(){
  if(bkA!==undefined&&bkA>=7)top+=`<div class="tile" style="margin:10px 0"><b>Backup reminder</b><div class="note">${bkA>=900?'No backup has been saved yet.':'Your last backup was '+bkA+' days ago.'} <button class="b" data-act="bknow">Back up now</button></div></div>`;
  {const r=reminders(),od0=r.overdue,fl=S.trackFrom?pd(S.trackFrom):weekStartOf(t),od1=fl<t?occurrences(fl,addD(t,-1)).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate):[],od=(()=>{const sn=new Set(od0.map(o=>o.key));od1.forEach(o=>{OCC[o.key]=o});return od0.concat(od1.filter(o=>!sn.has(o.key))).sort((x,y)=>x.d-y.d)})(),up7=W.flatMap(w=>w.bills).filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=homeWin(t)[0]&&b.d<=homeWin(t)[1]).sort((x,y)=>x.d-y.d),seen=new Set(od.map(o=>o.key)),L=od.concat(up7.filter(b=>!seen.has(b.key)));
   const when=b=>{const n=Math.round((b.d-t)/864e5);if(S.paid[b.key])return'';return n<0?`<b class="neg">${-n} day${n==-1?'':'s'} overdue</b> - `:n===0?'<b>Due today</b> - ':''};
+  {const w=Object.values(S.paid).filter(r=>r.pend);if(S.pendingOn&&w.length)top+=`<div class="tile pendnote" style="margin:10px 0;border:2px solid var(--warn)"><b>${w.length} checked payment${w.length>1?'s have':' has'} not come off your bank balance</b><div class="note">${money(w.reduce((a,r)=>a+num(r.pendAmt),0))} is waiting because "Keep bank balance until I confirm a payment cleared" is on.</div><button class="b p" data-act="stoppend" style="margin-top:6px">Lower my balance when I check items</button></div>`}
   if(L.length){const hd=S.hbSort==='desc'?-1:1;L.sort((x,y)=>(x.d-y.d)*hd);top+=`<h2>Bills due ${homeWin(t)[2]} <select class="hbSort" title="Sort bills by date" aria-label="Sort bills by date" style="margin-left:8px;font-size:12px"><option value="">Date: oldest first</option><option value="desc" ${hd<0?'selected':''}>Date: newest first</option></select> ${L.some(b=>!S.paid[b.key]&&b.d<=t&&!(b.item&&b.item.varies))?'<button class="b" data-act="payall" style="margin-left:10px;font-size:12px">Mark all due today and overdue as paid</button>':''}</h2><div class="tile bdl${od.length?' alertbox':''}">`+L.map(b=>{const p=!!S.paid[b.key],isCC=(b.kind!=='charge'&&b.acct&&(S.accounts.find(x=>x.id===b.acct)||{}).type==='credit'),varies=(b.item&&b.item.varies||isCC)&&!p&&!b.adj,needC=p&&(b.item&&b.item.varies||isCC)&&!S.paid[b.key].conf;return `<div class="bl bd ${p?'paid':b.d<t?'od':''}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><span style="flex:1">${when(b)}${fmt(b.d)} - ${esc(b.name)}${varies?' <span class=note>(amount varies)</span>':''}</span>${varies?`<button class="b" data-act="conf" data-k="${esc(b.key)}">Confirm amount</button>`:''}${needC?`<button class="b" data-act="confp" data-k="${esc(b.key)}" title="Check the amount that was actually paid">Confirm amount</button>`:''}<b>${money(b.amt)}</b></div>`}).join('')+`</div>`}}
  if(S.accounts.some(a=>a.type==='bank')){const fw=W.filter(w=>w.end>=t),nx=fw.find(w=>{if(!(w.payHits>0&&w.pay>0)||(S.depDone&&S.depDone[w.wi]))return false;const pdte=payDayIn(w.start);return pdte&&pdte>=t}),lo=fw.slice(0,26).reduce((a,w)=>!a||w.rem<a.rem?w:a,null),due7=W.flatMap(w=>w.bills).filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=t&&b.d<addD(t,8)&&!S.paid[b.key]).reduce((a,b)=>a+b.amt,0);
   top=`<div class="tiles" style="margin-top:6px">${nx?`<div class="tile"><div class="l">Next paycheck</div><div class="v pos">${money(nx.pay)}</div><div class="note">week of ${fmt(nx.start)} <button class="b" data-act="dep" data-w="${nx.wi}" style="font-size:12px;padding:2px 8px">Confirm deposit</button></div></div>`:''}<div class="tile"><div class="l">Unpaid, next 7 days</div><div class="v neg">${money(due7)}</div></div>${lo?`<div class="tile"><div class="l">Lowest balance, next 26 weeks</div><div class="v ${lo.rem<0?'neg':lo.rem<num(S.low)?'warn':'pos'}">${money(lo.rem)}</div><div class="note">week of ${fmt(lo.start)}</div></div>`:''}</div>`+top}
@@ -1101,7 +1114,7 @@ function renderMore(){
  $('#home').insertAdjacentHTML('beforeend',h)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='jobfrom')setJobFrom();else if(a==='tracker')openTracker();else if(a==='depc')depositCheck(b.dataset.w,b.dataset.k,+b.dataset.a);else if(a==='go')showSec('manage');else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(ok=>{if(ok){ks.forEach(o=>applyPaid(o,false));save();toast(ks.length+' marked paid',undo)}})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
- else if(a==='clear'){const r=S.paid[b.dataset.key];const bk=r&&S.accounts.find(x=>x.id===r.pend);if(r&&bk){bk.balance=String(r2(num(bk.balance)-num(r.pendAmt)));r.bank=bk.id;r.bankAmt=num(r.pendAmt);delete r.pend;delete r.pendAmt;save()}}
+ else if(a==='stoppend')stopPending();else if(a==='clear'){const r=S.paid[b.dataset.key];const bk=r&&S.accounts.find(x=>x.id===r.pend);if(r&&bk){bk.balance=String(r2(num(bk.balance)-num(r.pendAmt)));r.bank=bk.id;r.bankAmt=num(r.pendAmt);delete r.pend;delete r.pendAmt;save()}}
  else if(a==='bknow'&&!window.api)$('#exp').click();else if(a==='bknow')api.backupNow().then(()=>{window.bkAge=0;render();toast('Backup saved')})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b){Object.assign(S,PRESETS[+b.dataset.preset]);initForms();save()}
  else if(e.target.id==='resetApp'){Object.assign(S,APPDEF);initForms();save()}});
@@ -1140,6 +1153,7 @@ function initForms(){
  document.querySelectorAll('[data-s]').forEach(el=>{const k=el.dataset.s;
   if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
   el.oninput=el.onchange=()=>{
+   if(k==='pendingOn'&&!el.checked&&Object.values(S.paid).some(r=>r.pend)){el.checked=true;stopPending();return}
    if(el.type==='checkbox'){S[k]=el.checked;if(k==='auto'&&el.checked)S.autoSince=iso(today())}
    else S[k]=(el.type==='range'||el.hasAttribute('data-num'))?+el.value:el.value;
    save()}});
