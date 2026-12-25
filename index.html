@@ -113,7 +113,7 @@ body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.drago
 @media print{.mcal{min-width:0}.mvw{overflow:visible}#gs,#menuBtn,#menuPop{display:none!important}header,.noprint,.form,.months,.adj,.mv{display:none!important}body{background:#fff;color:#000}main{padding:0}.weeks{grid-template-columns:repeat(2,1fr)}.sec{display:none}#weeks{display:block}.wk{break-inside:avoid;color:#000}}
 .bn>span:first-child{display:block;padding-left:3.7em;text-indent:-3.7em}.dy{display:inline-block;width:3.4em;white-space:nowrap;text-indent:0;font-weight:600}
 .wk .bl:not(.bd){grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:8px;row-gap:0;align-items:start}.wk .bl:not(.bd)>.pk{grid-column:1;grid-row:1/span 2;align-self:center}.wk .bl:not(.bd)>.bn{grid-column:2;grid-row:1/span 2}.wk .bl:not(.bd)>.ba{grid-column:3;grid-row:1;justify-self:end}.wk .bl:not(.bd)>.ba+span{grid-column:3;grid-row:2;justify-self:end}.wk .bl:not(.bd) .bn>span:first-child{padding-left:0;text-indent:0;overflow-wrap:break-word}.wk .bl:not(.bd) .dy{width:auto;margin-right:3px}.row.pn{margin-top:4px}.row.bk{padding-left:10px}
-#settings.on{display:grid;grid-template-columns:240px minmax(0,1fr);gap:0 20px;align-items:start}#setNav{position:sticky;top:8px}#setNav select{width:100%;margin-top:4px}#setBody details.sd.sdh{display:none}#setBody>details.sd:first-child{margin-top:0}@media(max-width:760px){#settings.on{display:block}#setNav{position:static;margin-bottom:8px}}
+#settings.on{display:grid;grid-template-columns:240px minmax(0,1fr);gap:0 20px;align-items:start}#setNav{position:sticky;top:8px}#setList,#setHits{display:flex;flex-direction:column;gap:4px;margin-top:8px}#setHits:empty{display:none}#setList .b,#setHits .b{text-align:left}#setHits .b small{display:block;opacity:.7}#setBody summary::after{display:none}#setBody .form.stack{flex-direction:column;align-items:flex-start;display:flex}#setBody .hit{outline:3px solid var(--warn);outline-offset:3px;border-radius:6px}#setBody details.sd.sdh{display:none}#setBody>details.sd:first-child{margin-top:0}@media(max-width:760px){#setList{flex-direction:row;flex-wrap:wrap}#settings.on{display:block}#setNav{position:static;margin-bottom:8px}}
 .dd{position:relative;margin-left:auto}.ddp{position:absolute;right:0;top:100%;z-index:30;margin-top:4px;min-width:210px;background:var(--surface);border:1px solid var(--border);border-radius:var(--rad,12px);padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 6px 20px rgba(0,0,0,.18)}.ddp[hidden]{display:none}.ddp .b{text-align:left;width:100%}#weeks .bar{align-items:center}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #manage .cmp td{vertical-align:bottom;padding-top:5px;padding-bottom:5px}#manage .cmp td.n{text-align:right}#manage .cmp td>input,#manage .cmp td>select,#manage .cmp td .ed2{width:100%!important;min-width:56px;max-width:none!important;height:36px;box-sizing:border-box}#manage .cmp td.fq{display:table-cell}#manage .cmp td.fq>select{width:100%!important}#manage .cmp td>span.note{display:block;margin-bottom:2px;line-height:1.2}#manage .cmp{width:100%}#manage .cmp td>.b,#manage .cmp td>button{height:36px;box-sizing:border-box}
@@ -136,7 +136,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 <span style="margin-left:auto;display:flex;gap:8px;align-items:center;position:relative">
 <span class="gsw" id="gsw"><input id="gs" placeholder="Search" aria-label="Search" style="width:130px"><button type="button" id="gsx" aria-label="Clear search" title="Clear search">&times;</button></span>
 <span id="saved" aria-live="polite"></span><button class="b" id="menuBtn" aria-haspopup="true" aria-expanded="false">Menu</button>
-<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" data-ts="1" role="menuitem">Larger text</button><button class="b" data-ts="-1" role="menuitem">Smaller text</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="qaBtn" role="menuitem">Quick add</button><button class="b" id="menuRecon" role="menuitem">Reconcile balance</button><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="ptBtn" role="menuitem">Open Pay Tracker</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="logBtn" role="menuitem">Recent changes</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="lockBtn" style="display:none" role="menuitem">Lock now</button><button class="b" id="themeBtn" role="menuitem"></button></div>
+<div id="menuPop" role="menu"><button class="b" id="menuSettings" role="menuitem">Settings</button><button class="b" id="searchBtn" role="menuitem">Search</button><button class="b" id="undoBtn" title="Undo (Ctrl+Z)" role="menuitem">Undo</button><button class="b" id="redoBtn" title="Redo (Ctrl+Y)" role="menuitem">Redo</button><button class="b" id="menuBackup" role="menuitem">Back up now</button><button class="b" id="helpBtn" role="menuitem">Help</button><button class="b" id="lockBtn" role="menuitem" style="display:none">Lock now</button><div class="muted" style="font-size:12px;padding:8px 10px 2px;border-top:1px solid var(--border)">Tools</div><button class="b" id="menuWhatIf" role="menuitem">What if</button><button class="b" id="pdfBtn" role="menuitem">Save as PDF</button><button class="b" id="logBtn" role="menuitem">Recent changes</button></div>
 </span>
 </header>
 <main>
@@ -228,22 +228,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 </section>
 
 <section id="settings" class="sec">
-<div id="setNav" class="noprint"><label class="muted">Settings section<select id="setSel"></select></label> <input id="setQ" placeholder="Find a setting" aria-label="Find a setting" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0"></div><div id="setBody">
- <details class="sd" data-t="Income"><summary>Income</summary><div class="sdb">
+<div id="setNav" class="noprint"><input id="setQ" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0"><div id="setHits"></div><div id="setList" role="tablist" aria-label="Settings sections"></div></div><div id="setBody">
+ <details class="sd" data-t="Pay"><summary>Pay and VA</summary><div class="sdb">
  <div class="form" id="incForm">
   <label>Pay per paycheck<input data-s="pay" type="number" step="0.01"></label>
   <label>Paid<select data-s="payFreq"><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="semimonthly">Twice a month (15th and last day)</option><option value="monthly">Once a month</option></select></label>
   <label>A payday (date, for biweekly or monthly)<input data-s="payFirst" type="date"></label>
   <label>Payday weekday (for weekly pay)<select data-s="payDow"><option value="">Not set</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
-  <label>Home page: bills shown start on<select data-s="homeStart"><option value="m">Entire current month</option><option value="">Same as Week starts on</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="t">Today</option></select></label>
-  <label>Home page: number of days shown<select data-s="homeDays" data-num><option value="3">3 days</option><option value="7">7 days (one week)</option><option value="10">10 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="31">31 days</option></select></label>
-  <label>Count bills as overdue starting from<input data-s="trackFrom" type="date"></label>
-  <label>Months with split weeks<select data-s="splitMonth"><option value="start">Week belongs to the month it starts in</option><option value="majority">Week belongs to the month with most of its days</option></select></label>
-  <label>Week starts on<select data-s="weekStart" data-num><option value="0">Sunday</option><option value="1">Monday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
   <label>VA benefits (on the 1st)<input data-s="va" type="number" step="0.01"></label>
-  <label>Starting balance<input data-s="start" type="number" step="0.01" placeholder="blank = bank total"></label>
-  <label>Starting week date<input data-s="startDate" type="date"></label>
-  <label>Low balance warning below<input data-s="low" type="number" step="1"></label>
   <label>VA payment timing<select data-s="vaRule"><option value="prior">Business day before the 1st if it falls on a weekend or holiday</option><option value="first">Always the 1st</option></select></label>
   <label>Pay shown for future weeks<select data-s="payMode"><option value="">My set pay amount</option><option value="avg">Average of my last 4 Pay Tracker checks</option><option value="low">Lowest of my last 4 Pay Tracker checks</option></select></label><p class="note" id="payModeNote"></p>
  </div></div></details>
@@ -254,27 +246,39 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
  <details class="sd" data-t="Extra income"><summary>Extra income</summary><div class="sdb">
  <div class="form" id="exForm"><label>Date<input name="date" type="date"></label><label>Label<input name="label" placeholder="Tax refund"></label><label>Amount<input name="amount" type="number" step="0.01"></label><label>Repeats<select name="freq"><option value="once">One time</option><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label><label>End date (optional)<input name="endDate" type="date"></label><button class="b p" id="addEx">Add</button></div>
  <div id="exTable" class="tw"></div></div></details>
- <details class="sd" data-t="Payments"><summary>Payments</summary><div class="sdb">
- <div class="form"><label class="ck"><input type="checkbox" data-s="auto"> Automatically reduce card and loan balances when a payment date passes</label></div>
- <p class="muted">When on, each card or loan payment lowers its balance on its due date (interest is taken into account if you entered an APR). You can also tick payments by hand on the Weekly page.</p></div></details>
+ <details class="sd" data-t="Balances and bills"><summary>Balances and bills</summary><div class="sdb">
+ <div class="form stack">
+  <label class="ck" data-find="keep bank balance until I confirm a payment cleared pending"><input type="checkbox" data-s="pendingOn" data-inv> Lower my bank balance as soon as I check a bill</label>
+  <label class="ck" data-find="automatically reduce card and loan balances auto pay"><input type="checkbox" data-s="auto"> Check off card and loan payments by themselves on the due date</label></div>
+ <p class="note">Turn the first one off to keep your bank balance until you confirm the payment cleared.</p>
+ <div class="form">
+  <label>Warn me when the balance drops below<input data-s="low" type="number" step="1"></label>
+  <label>Count bills as overdue starting from<input data-s="trackFrom" type="date"></label>
+  <label>Starting balance<input data-s="start" type="number" step="0.01" placeholder="blank = bank total"></label>
+  <label>Starting week date<input data-s="startDate" type="date"></label>
+  <label>Week starts on<select data-s="weekStart" data-num><option value="0">Sunday</option><option value="1">Monday</option><option value="5">Friday</option><option value="6">Saturday</option></select></label>
+  <label>Months with split weeks<select data-s="splitMonth"><option value="start">Week belongs to the month it starts in</option><option value="majority">Week belongs to the month with most of its days</option></select></label>
+ </div></div></details>
+ <details class="sd" data-t="Home page"><summary>Home page</summary><div class="sdb"><div class="form">
+  <label>Bills shown start on<select data-s="homeStart"><option value="m">Entire current month</option><option value="">Same as Week starts on</option><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="t">Today</option></select></label>
+  <label>Number of days shown<select data-s="homeDays" data-num><option value="3">3 days</option><option value="7">7 days (one week)</option><option value="10">10 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="31">31 days</option></select></label>
+ </div></div></details>
  <details class="sd" data-t="Reminders"><summary>Reminders</summary><div class="sdb">
  <div class="form"><label>Remind me about bills due within (days)<input data-s="remindDays" type="number" min="0" max="30" style="width:90px"></label>
-  <label class="ck"><input type="checkbox" data-s="notify"> Notify me about bills (Windows: a notification at 8 each morning while the app is running, so turn on Keep running in the tray under Save and restore. Also once when you open the app after 8. Android: every morning at 8 when a bill is due today or tomorrow)</label></div></div></details>
- <details class="sd" data-t="Privacy"><summary>Privacy</summary><div class="sdb">
+  <label class="ck"><input type="checkbox" data-s="notify"> Notify me about bills (Windows: a notification at 8 each morning while the app is running, so turn on Keep running in the tray under Settings, App. Also once when you open the app after 8. Android: every morning at 8 when a bill is due today or tomorrow)</label></div></div></details>
+ <details class="sd" data-t="Password"><summary>Password</summary><div class="sdb">
  <div class="form"><span id="lockStat" class="muted"></span><button class="b" id="pwSet"></button><button class="b" id="pwOff">Remove password</button>
   <label>Lock after idle<select data-s="lockMin" data-num><option value="0">Never</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label></div>
  <p class="muted">A password encrypts your data on this PC, including automatic backups. If you forget it, the data cannot be recovered.</p></div></details>
- <details class="sd" data-t="Display and limits"><summary>Display and limits</summary><div class="sdb">
- <div class="form"><label>Warn when remaining balance is below<input data-s="low" data-num type="number" step="1"></label>
- <label>Text size<select data-s="fontScale" data-num><option value="90">Small</option><option value="100">Normal</option><option value="115">Large</option><option value="130">Extra large</option><option value="150">Huge</option><option value="175">Largest</option></select></label>
- <label class="chk"><input type="checkbox" data-s="hc"> High contrast cards</label></div>
+ <details class="sd" data-t="Spending limits"><summary>Spending limits</summary><div class="sdb">
  <p class="note">Monthly spending limits by category. Bills, debt payments and logged spending count toward each limit. Leave blank for no limit.</p>
  <div class="form" id="capGrid"></div></div></details>
- <details class="sd" data-t="Appearance"><summary>Appearance</summary><div class="sdb">
+ <details class="sd" data-t="Look"><summary>Look</summary><div class="sdb">
  <p class="note">Quick styles</p>
  <div class="sw" id="presets"><button class="b" data-preset="0">Default</button><button class="b" data-preset="1">Ocean</button><button class="b" data-preset="2">Forest</button><button class="b" data-preset="3">Sunset</button><button class="b" data-preset="4">Slate</button><button class="b" data-preset="5">Plum</button><button class="b" id="resetApp">Reset appearance</button></div>
  <div class="form ap">
-  <label>Theme<select data-s="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">Match Windows</option></select></label>
+  <label data-find="larger smaller bigger font zoom">Text size<select data-s="fontScale" data-num><option value="90">Small</option><option value="100">Normal</option><option value="115">Large</option><option value="130">Extra large</option><option value="150">Huge</option><option value="175">Largest</option></select></label>
+  <label data-find="dark mode light mode">Theme<select data-s="theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">Match Windows</option></select></label>
   <label>Font<select data-s="font"><option value="default">Default</option><option value="system">Windows (Segoe UI)</option><option value="serif">Serif (Georgia)</option><option value="mono">Monospace (Consolas)</option></select></label>
   <label>Density<select data-s="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
   <label>Weeks per row<select data-s="cols" data-num><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
@@ -296,9 +300,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
   <label class="ck"><input type="checkbox" data-s="showCat"> Show category on bills</label>
   <label class="ck"><input type="checkbox" data-s="showCarried"> Show carried-over line on weeks</label>
   <label class="ck"><input type="checkbox" data-s="hidePaid"> Hide bills once paid</label>
-  <label class="ck"><input type="checkbox" data-s="pendingOn"> Keep bank balance until I confirm a payment cleared</label>
+  <label class="ck"><input type="checkbox" data-s="hc"> High contrast cards</label>
  </div>
- <p><button class="b" id="wizBtn">Run setup wizard again</button></p>
 </details>
  <div id="backupSec" style="display:none">
   <details class="sd" data-t="Automatic backup"><summary>Automatic backup</summary><div class="sdb">
@@ -331,6 +334,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
  <p class="note" id="syncStat"></p></div></div></details>
  <details class="sd" data-t="Save &amp; restore"><summary>Save &amp; restore</summary><div class="sdb">
  <div class="form"><button class="b" id="exp">Export backup</button><button class="b" id="sampleBtn">Load sample data</button><button class="b" id="cleanBtn">Clean up payment history</button><label>Restore from file<input type="file" id="impFile" accept=".json"></label><button class="b" id="reset" style="color:var(--neg)">Clear all data</button></div></div></details>
+ <details class="sd" data-t="Setup"><summary>Setup</summary><div class="sdb"><p><button class="b" id="wizBtn">Run setup wizard again</button></p></div></details>
 </div></section>
 </main>
 <script>
@@ -341,7 +345,7 @@ const sstore={get:()=>{try{return JSON.parse(localStorage.getItem('weeklyBudget.
 /*ENDSTORE*/
 const CATS=['Housing','Utilities','Bill','Insurance','Vehicle','Food','Debt','Subscriptions','Savings','Other'];
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const def={edited:'',payDow:'',homeStart:'',homeDays:7,log:[],tourDone:false,lastBackup:'',lastCat:'',lastBank:'',setOpen:{},cur:'$',cents:true,font:'default',radius:12,borderW:1,shadow:false,density:'comfortable',cols:4,posColor:'',negColor:'',cardText:'',showCat:true,showCarried:true,hidePaid:false,title:'Weekly Budget',dateFmt:'us',pendingOn:false,wizDone:false,nw:[],recon:[],vaRule:'prior',remindDays:5,notify:true,trackFrom:'',lastNotify:'',lockMin:10,view:'weeks',payFreq:'weekly',payFirst:'',splitMonth:'start',spendLog:[],caps:{},fontScale:100,hc:false,accounts:[],bills:[],goals:[],extra:[],extraPay:[],amtOv:{},payChanges:[],weekPay:{},anchors:{},paid:{},moved:{},pay:0,va:0,weekStart:1,start:'',startDate:'2026-12-01',low:100,auto:false,autoSince:'',theme:'light',cardW:260,cardColor:'#ffffff',alpha:100,accent:'#1f6f5c',bg:'#f4f2ee',year:2027,month:0,bSearch:'',bCat:'',bSort:'date'};
+const def={edited:'',payDow:'',homeStart:'',homeDays:7,log:[],tourDone:false,lastBackup:'',lastCat:'',lastBank:'',setOpen:{},cur:'$',cents:true,font:'default',radius:12,borderW:1,shadow:false,density:'comfortable',cols:4,posColor:'',negColor:'',cardText:'',showCat:true,showCarried:true,hidePaid:false,title:'Weekly Budget',dateFmt:'us',pendingOn:false,payMode:'',wizDone:false,nw:[],recon:[],vaRule:'prior',remindDays:5,notify:true,trackFrom:'',lastNotify:'',lockMin:10,view:'weeks',payFreq:'weekly',payFirst:'',splitMonth:'start',spendLog:[],caps:{},fontScale:100,hc:false,accounts:[],bills:[],goals:[],extra:[],extraPay:[],amtOv:{},payChanges:[],weekPay:{},anchors:{},paid:{},moved:{},pay:0,va:0,weekStart:1,start:'',startDate:'2026-12-01',low:100,auto:false,autoSince:'',theme:'light',cardW:260,cardColor:'#ffffff',alpha:100,accent:'#1f6f5c',bg:'#f4f2ee',year:2027,month:0,bSearch:'',bCat:'',bSort:'date'};
 const uid=()=>Math.random().toString(36).slice(2,10);
 function normalize(o){const s=Object.assign({},JSON.parse(JSON.stringify(def)),o||{});if(s.startDate==='2027-01-01')s.startDate='2026-12-01';['accounts','bills','goals','extra','payChanges','extraPay','spendLog','recon','log','deps'].forEach(k=>{s[k]=s[k]||[];s[k].forEach(x=>{if(!x.id)x.id=uid()})});s.bills.forEach(b=>{if(!b.cat)b.cat='Other'});['weekPay','anchors','paid','moved','amtOv','caps','setOpen','vaOv'].forEach(k=>s[k]=s[k]||{});if(!s.trackFrom){const t=new Date();s.trackFrom=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}return s}
 let S=normalize({});
@@ -674,7 +678,6 @@ function render(){
  applyAuto();
  const dark=S.theme==='dark'||(S.theme==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
  document.documentElement.dataset.theme=dark?'dark':'light';
- $('#themeBtn').textContent=dark?'Light mode':'Dark mode';
  const r=document.documentElement.style;
  r.setProperty('--cardW',S.cardW+'px');r.setProperty('--cardColor',dark&&S.cardColor.toLowerCase()==='#ffffff'?'#243030':S.cardColor);r.setProperty('--cardAlpha',S.alpha/100);r.setProperty('--accent',S.accent);r.setProperty('--bg',dark&&S.bg.toLowerCase()==='#f4f2ee'?'#141918':S.bg);
  {const bd=document.body.classList;bd.toggle('compact',S.density==='compact');bd.toggle('sh',!!S.shadow);bd.toggle('nocat',!S.showCat);bd.toggle('noco',!S.showCarried);bd.toggle('hidepaid',!!S.hidePaid);
@@ -923,7 +926,6 @@ $('#addEx').onclick=()=>{const o=formObj($('#exForm'));if(!o.date||!num(o.amount
 $('#bSearch').oninput=e=>{S.bSearch=e.target.value;renderBills()};
 $('#bCat').onchange=e=>{S.bCat=e.target.value;renderBills()};
 $('#bSort').onchange=e=>{S.bSort=e.target.value;renderBills()};
-$('#themeBtn').onclick=()=>{S.theme=S.theme==='dark'?'light':'dark';initForms();save()};
 $('#printBtn').onclick=$('#printBtn2').onclick=()=>window.print();
 
 /* settings bindings */
@@ -1009,7 +1011,7 @@ $('#menuSettings').onclick=()=>showSec('settings');
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.classList||!d.classList.contains('sd'))return;if(!!S.setOpen[d.dataset.t]!==d.open||S.setOpen[d.dataset.t]===undefined){S.setOpen[d.dataset.t]=d.open;persist()}},true);
 $('#mgAll').onclick=()=>{document.querySelectorAll('#manage details.sd').forEach(d=>d.open=true)};$('#mgNone').onclick=()=>{document.querySelectorAll('#manage details.sd').forEach(d=>d.open=false)};
 
-$('#qaBtn').onclick=()=>quickAdd();$('#pasteBtn').onclick=pasteRows;$('#copyBtn').onclick=copyMonth;$('#sinkBtn').onclick=sinking;$('#raiseBtn').onclick=raise;$('#wizBtn').onclick=wizard;$('#bulkBtn').onclick=bulkEdit;
+$('#pasteBtn').onclick=pasteRows;$('#copyBtn').onclick=copyMonth;$('#sinkBtn').onclick=sinking;$('#raiseBtn').onclick=raise;$('#wizBtn').onclick=wizard;$('#bulkBtn').onclick=bulkEdit;
 $('#pdfBtn').onclick=async()=>{if(window.api&&window.api.savePdf){const r=await window.api.savePdf();if(r)toast('Saved PDF')}};
 $('#addSp').onclick=()=>{const f=$('#spForm'),g=n=>f.querySelector('[name='+n+']');const v={date:g('date').value||iso(today()),amount:g('amount').value,cat:g('cat').value,note:g('note').value,freq:g('freq').value};if(!num(v.amount))return toast('Enter an amount');S.spendLog.push(Object.assign({id:uid()},v));g('amount').value='';g('note').value='';save();toast('Added to spending log.')};
 function gsRun(go){const q=$('#gs').value.trim().toLowerCase();document.querySelectorAll('#manage .hl').forEach(x=>x.classList.remove('hl'));if(!q)return 0;
@@ -1083,7 +1085,7 @@ function dataIssues(){const o=[],t=today();
  try{const bk=S.accounts.filter(a=>a.type==='bank'),up=Object.values(OCC).filter(x=>!S.paid[x.key]&&!x.noncash&&x.kind!=='goal'&&x.kind!=='charge'&&!x.nodate&&x.bank&&x.d<addD(t,8)&&(!S.trackFrom||x.d>=pd(S.trackFrom)));
   bk.forEach(a=>{const od=up.filter(x=>x.bank===a.id&&x.d<t),tot=up.filter(x=>x.bank===a.id).reduce((q,x)=>q+x.amt,0);if(od.length&&num(a.balance)<od.reduce((q,x)=>q+x.amt,0))o.push(od.length+' overdue payment(s) from "'+a.name+'" but it only has '+money(num(a.balance))+'. Late fees are possible');else if(tot>num(a.balance)+0.005)o.push('"'+a.name+'" has '+money(num(a.balance))+' but '+money(tot)+' of payments come out in the next 7 days')})}catch(e){}
  {const L=h=>{const c=(h||'').replace('#','');if(c.length!==6)return null;const f=i=>{const v=parseInt(c.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(0)+.7152*f(2)+.0722*f(4)},R=(a,b)=>{const x=L(a),y=L(b);if(x==null||y==null)return 99;return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
-  if(S.cardText&&R(S.cardText,S.cardColor)<3&&S.alpha>=60)o.push('Card text color is hard to read on the card color (Settings, Appearance)');
+  if(S.cardText&&R(S.cardText,S.cardColor)<3&&S.alpha>=60)o.push('Card text color is hard to read on the card color (Settings, Look)');
   if(S.posColor&&R(S.posColor,getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||S.cardColor)<2.5)o.push('The positive amount color is hard to read on the cards');
   if(S.negColor&&R(S.negColor,getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||S.cardColor)<2.5)o.push('The negative amount color is hard to read on the cards')}
  return o}
@@ -1096,7 +1098,7 @@ function renderMore(){
  if(bkA!==undefined&&bkA>=7)top+=`<div class="tile" style="margin:10px 0"><b>Backup reminder</b><div class="note">${bkA>=900?'No backup has been saved yet.':'Your last backup was '+bkA+' days ago.'} <button class="b" data-act="bknow">Back up now</button></div></div>`;
  {const r=reminders(),od0=r.overdue,fl=S.trackFrom?pd(S.trackFrom):weekStartOf(t),od1=fl<t?occurrences(fl,addD(t,-1)).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate):[],od=(()=>{const sn=new Set(od0.map(o=>o.key));od1.forEach(o=>{OCC[o.key]=o});return od0.concat(od1.filter(o=>!sn.has(o.key))).sort((x,y)=>x.d-y.d)})(),up7=W.flatMap(w=>w.bills).filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=homeWin(t)[0]&&b.d<=homeWin(t)[1]).sort((x,y)=>x.d-y.d),seen=new Set(od.map(o=>o.key)),L=od.concat(up7.filter(b=>!seen.has(b.key)));
   const when=b=>{const n=Math.round((b.d-t)/864e5);if(S.paid[b.key])return'';return n<0?`<b class="neg">${-n} day${n==-1?'':'s'} overdue</b> - `:n===0?'<b>Due today</b> - ':''};
-  {const w=Object.values(S.paid).filter(r=>r.pend);if(S.pendingOn&&w.length)top+=`<div class="tile pendnote" style="margin:10px 0;border:2px solid var(--warn)"><b>${w.length} checked payment${w.length>1?'s have':' has'} not come off your bank balance</b><div class="note">${money(w.reduce((a,r)=>a+num(r.pendAmt),0))} is waiting because "Keep bank balance until I confirm a payment cleared" is on.</div><button class="b p" data-act="stoppend" style="margin-top:6px">Lower my balance when I check items</button></div>`}
+  {const w=Object.values(S.paid).filter(r=>r.pend);if(S.pendingOn&&w.length)top+=`<div class="tile pendnote" style="margin:10px 0;border:2px solid var(--warn)"><b>${w.length} checked payment${w.length>1?'s have':' has'} not come off your bank balance</b><div class="note">${money(w.reduce((a,r)=>a+num(r.pendAmt),0))} is waiting because "Lower my bank balance as soon as I check a bill" is off.</div><button class="b p" data-act="stoppend" style="margin-top:6px">Lower my balance when I check items</button></div>`}
   if(L.length){const hd=S.hbSort==='desc'?-1:1;L.sort((x,y)=>(x.d-y.d)*hd);top+=`<h2>Bills due ${homeWin(t)[2]} <select class="hbSort" title="Sort bills by date" aria-label="Sort bills by date" style="margin-left:8px;font-size:12px"><option value="">Date: oldest first</option><option value="desc" ${hd<0?'selected':''}>Date: newest first</option></select> ${L.some(b=>!S.paid[b.key]&&b.d<=t&&!(b.item&&b.item.varies))?'<button class="b" data-act="payall" style="margin-left:10px;font-size:12px">Mark all due today and overdue as paid</button>':''}</h2><div class="tile bdl${od.length?' alertbox':''}">`+L.map(b=>{const p=!!S.paid[b.key],isCC=(b.kind!=='charge'&&b.acct&&(S.accounts.find(x=>x.id===b.acct)||{}).type==='credit'),varies=(b.item&&b.item.varies||isCC)&&!p&&!b.adj,needC=p&&(b.item&&b.item.varies||isCC)&&!S.paid[b.key].conf;return `<div class="bl bd ${p?'paid':b.d<t?'od':''}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><span style="flex:1">${when(b)}${fmt(b.d)} - ${esc(b.name)}${varies?' <span class=note>(amount varies)</span>':''}</span>${varies?`<button class="b" data-act="conf" data-k="${esc(b.key)}">Confirm amount</button>`:''}${needC?`<button class="b" data-act="confp" data-k="${esc(b.key)}" title="Check the amount that was actually paid">Confirm amount</button>`:''}<b>${money(b.amt)}</b></div>`}).join('')+`</div>`}}
  if(S.accounts.some(a=>a.type==='bank')){const fw=W.filter(w=>w.end>=t),nx=fw.find(w=>{if(!(w.payHits>0&&w.pay>0)||(S.depDone&&S.depDone[w.wi]))return false;const pdte=payDayIn(w.start);return pdte&&pdte>=t}),lo=fw.slice(0,26).reduce((a,w)=>!a||w.rem<a.rem?w:a,null),due7=W.flatMap(w=>w.bills).filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=t&&b.d<addD(t,8)&&!S.paid[b.key]).reduce((a,b)=>a+b.amt,0);
   top=`<div class="tiles" style="margin-top:6px">${nx?`<div class="tile"><div class="l">Next paycheck</div><div class="v pos">${money(nx.pay)}</div><div class="note">week of ${fmt(nx.start)} <button class="b" data-act="dep" data-w="${nx.wi}" style="font-size:12px;padding:2px 8px">Confirm deposit</button></div></div>`:''}<div class="tile"><div class="l">Unpaid, next 7 days</div><div class="v neg">${money(due7)}</div></div>${lo?`<div class="tile"><div class="l">Lowest balance, next 26 weeks</div><div class="v ${lo.rem<0?'neg':lo.rem<num(S.low)?'warn':'pos'}">${money(lo.rem)}</div><div class="note">week of ${fmt(lo.start)}</div></div>`:''}</div>`+top}
@@ -1128,18 +1130,18 @@ function loadSample(){const t=today(),y=t.getFullYear(),m=t.getMonth(),dt=d=>iso
  return o}
 async function sampleData(){if((S.accounts.length||S.bills.length)&&!(await confirmBox('Loading sample data replaces everything you have entered. Continue?','Replace')))return;
  S=normalize(loadSample());lastSnap=JSON.stringify(S);initForms();goToday(false);persist();render();toast('Sample data loaded. Use Clear all data in Settings when done.')}
-async function tour(){const st=[['Home','Your bank total, your net, and the bills due this week. Tick a bill here when you pay it. Balances, Debt and Goals, and Insights hold the rest.'],['Weekly','One card per week with pay, bills and what is left. Drag a bill to another week, or use the arrows to change its date.'],['Year Overview','All twelve months at a glance, so you can see which weeks run tight.'],['Accounts and Bills','Add or import banks, cards, loans and bills here. Open Menu at the top right for Settings, Help, Undo and Quick add.']];
+async function tour(){const st=[['Home','Your bank total, your net, and the bills due this week. Tick a bill here when you pay it. Balances, Debt and Goals, and Insights hold the rest.'],['Weekly','One card per week with pay, bills and what is left. Drag a bill to another week, or use the arrows to change its date.'],['Year Overview','All twelve months at a glance, so you can see which weeks run tight.'],['Accounts and Bills','Add or import banks, cards, loans and bills here. Open Menu at the top right for Settings, Help and Undo. The + button adds a bill or spending.']];
  for(let i=0;i<st.length;i++){const r=await dialog({title:'Quick tour '+(i+1)+' of '+st.length+': '+st[i][0],body:'<p>'+esc(st[i][1])+'</p>',ok:i<st.length-1?'Next':'Done',cancel:i<st.length-1?'Skip':''});if(!r)break}
  S.tourDone=true;persist()}
 function helpDialog(){return dialog({title:'How Weekly Budget works',ok:'Close',cancel:'',extra:['Show quick tour'],body:`<div style="max-height:60vh;overflow:auto;font-size:14px;line-height:1.5">
 <p><b>Weeks, not months.</b> Each card is one week. It starts with the balance carried over, adds your pay, subtracts the bills due that week, and what is left carries into the next week.</p>
 <p><b>Monthly benefit payment.</b> On the 1st, your monthly benefit is added to that week. The Settings rule moves it to the business day before when the 1st falls on a weekend or holiday.</p>
 <p><b>Accounts.</b> Add banks, cards and loans on the Accounts and Bills page, or paste or import a CSV. Cards and loans with a payment create bills automatically. A loan stops after its end date or when its balance reaches zero.</p>
-<p><b>Marking paid.</b> Tick a bill to mark it paid. Its balance and the linked bank balance update, and unticking restores them. Use Pending in Settings to hold the bank balance until you confirm it cleared.</p>
+<p><b>Marking paid.</b> Tick a bill to mark it paid. Its balance and the linked bank balance update, and unticking restores them. To hold the bank balance until you confirm it cleared, turn off "Lower my bank balance as soon as I check a bill" in Settings, Balances and bills.</p>
 <p><b>Changing one payment.</b> The arrows move a bill to another date and the dollar button changes one amount only. Edit the amount in the table to change it from a date forward.</p>
 <p><b>Planning.</b> The payoff planner compares snowball and avalanche. Category limits and the spending log help you stay on track. The projected balance chart shows your lowest week ahead.</p>
 <p><b>Phone and PC.</b> To keep both the same, set up sync in Settings with a Google Drive file and the same sync password on each. To move data once instead, export a backup on one device and restore it on the other.</p>
-<p><b>Backups.</b> The desktop app saves a backup when you close it. Use Settings, Save and restore, to export or restore a file.</p>
+<p><b>Backups.</b> The desktop app saves a backup when you close it. Use Settings, Backup and sync, to export or restore a file.</p>
 <p><b>Shortcuts.</b> 1 to 8 switch sections, left and right arrows change week on the Weekly page, Page Up and Page Down change month, N quick add, T today, ? shortcut list.</p></div>`})}
 async function logDialog(){const L=S.log.slice().reverse();return dialog({title:'Recent changes',ok:'Close',cancel:'',body:L.length?`<div style="max-height:55vh;overflow:auto;font-size:13.5px">`+L.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><span class="note">${new Date(x.t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><br>${esc(x.m)}</div>`).join('')+'</div>':'<p>No changes recorded yet.</p>'})}
 let dragKey=null;
@@ -1154,10 +1156,10 @@ $('#searchBtn').onclick=()=>{document.body.classList.toggle('gsopen');if(documen
 $('#helpBtn').onclick=()=>helpDialog().then(r=>{if(r&&r.extra===0)tour()});$('#logBtn').onclick=logDialog;$('#sampleBtn').onclick=sampleData;$('#cleanBtn').onclick=cleanHistory;
 function initForms(){
  document.querySelectorAll('[data-s]').forEach(el=>{const k=el.dataset.s;
-  if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
+  const inv=el.hasAttribute('data-inv');if(el.type==='checkbox')el.checked=inv?!S[k]:!!S[k];else el.value=S[k];
   el.oninput=el.onchange=()=>{
-   if(k==='pendingOn'&&!el.checked&&Object.values(S.paid).some(r=>r.pend)){el.checked=true;stopPending();return}
-   if(el.type==='checkbox'){S[k]=el.checked;if(k==='auto'&&el.checked)S.autoSince=iso(today())}
+   if(k==='pendingOn'&&el.checked&&Object.values(S.paid).some(r=>r.pend)){el.checked=false;stopPending();return}
+   if(el.type==='checkbox'){S[k]=inv?!el.checked:el.checked;if(k==='auto'&&el.checked)S.autoSince=iso(today())}
    else S[k]=(el.type==='range'||el.hasAttribute('data-num'))?+el.value:el.value;
    save()}});
  $('#bSearch').value=S.bSearch;
@@ -1284,7 +1286,7 @@ function updatePhoneUI(){const sec=$('#phoneSec');if(!sec)return;const ok=!!(win
 if(window.AndroidBridge&&AndroidBridge.updateCheck&&!window.__bg){let upd=null;const note=$('#phUpdNote'),go=$('#phUpdGo');
  note.textContent='Installed version '+AndroidBridge.appVersion()+'.';
  window.__updRes=r=>{upd=r;go.hidden=true;go.disabled=false;if(r.err){note.textContent=r.err;return}
-  if(r.newer){note.textContent='Version '+r.latest+' is available. You have '+r.cur+'.';go.hidden=false;go.textContent='Download and install '+r.latest;if(!window.__updManual)toast('Update '+r.latest+' is available. See Settings, This phone.')}
+  if(r.newer){note.textContent='Version '+r.latest+' is available. You have '+r.cur+'.';go.hidden=false;go.textContent='Download and install '+r.latest;if(!window.__updManual)toast('Update '+r.latest+' is available. See Settings, App.')}
   else note.textContent='You have the latest version ('+r.cur+').';
   S.updChecked=iso(today());persist()};
  window.__updProg=p=>{note.textContent=p<100?'Downloading... '+p+'%':'Download finished. Confirm the install on the next screen.';if(p>=100)go.disabled=false};
@@ -1510,7 +1512,7 @@ function renderDebtOv(){const el=$('#ovBody');if(!el)return;el.querySelectorAll(
  el.insertAdjacentHTML('beforeend',`<div class="debtOv"><h2>Net worth and debt</h2><div class="tiles"><div class="tile"><div class="l">Bank balances</div><div class="v pos">${money(bank)}</div></div><div class="tile"><div class="l">Total debt</div><div class="v neg">${money(debt)}</div></div><div class="tile"><div class="l">Net worth</div><div class="v ${bank-debt<0?'neg':'pos'}">${money(bank-debt)}</div></div><div class="tile"><div class="l">Debt free (minimum payments)</div><div class="v" style="font-size:18px">${ds.length?f(mins):'No debt'}</div><div class="note">Interest about ${money(int)} per month</div></div></div>${rows?`<div class="tw"><table><tr><th>Name</th><th>Type</th><th class=n>Balance</th><th class=n>APR</th><th class=n>Payment per month</th><th>Paid off</th><th class=n>Interest left</th></tr>${rows}</table></div><p><button class="b" data-act="plan">Open payoff planner</button></p>`:''}${nwp.length>=2?`<h2>Net worth by month</h2><div class="tile">${lineChart(nwp,'var(--pos)')}</div>`:''}</div>`)}
 {const _ro=renderOverview;renderOverview=function(){_ro.apply(this,arguments);try{renderDebtOv()}catch(e){}}}
 {const _rm=renderMore;renderMore=function(){_rm.apply(this,arguments);const h2=[...document.querySelectorAll('#home h2')].find(x=>x.textContent.trim().startsWith('Bank accounts'));if(h2&&!h2.querySelector('[data-act=recon]'))h2.insertAdjacentHTML('beforeend',' <button class="b" data-act="recon" style="margin-left:10px;font-size:12px">Reconcile balance</button>')}}
-$('#menuRecon').onclick=reconcile;$('#menuWhatIf').onclick=whatIf;
+$('#menuBackup').onclick=()=>{if(window.api&&api.backupNow)api.backupNow().then(p=>toast(p?'Backup saved.':'Nothing to back up yet.'));else if(window.AndroidBridge&&AndroidBridge.autoBackup)toast(phoneBackup(true)?'Backup saved.':'Nothing to back up yet, or the backup failed.');else $('#exp').click()};$('#menuWhatIf').onclick=whatIf;
 function printReport(pdf){
  const m=S.month,y=S.year,ws=W.filter(w=>wD(w).getFullYear()==y&&wD(w).getMonth()==m);if(!ws.length)return toast('No weeks in this month.');
  const inc=ws.reduce((q,w)=>q+w.pay+w.va+w.extraT,0),bl=ws.reduce((q,w)=>q+w.total,0),last=ws[ws.length-1];
@@ -1550,14 +1552,26 @@ function splitHome(){const home=$('#home'),T={bal:$('#bal'),debt:$('#debt'),ins:
  if(!home.querySelector('.bdl')){const n=document.createElement('p');n.className='muted';n.textContent='No bills in this range.';home.append(n)}}
 {const _rm2=renderMore;renderMore=function(){_rm2.apply(this,arguments);try{splitHome()}catch(e){console.error(e)}}}
 
-function setupSettings(){const body=$('#setBody'),sel=$('#setSel');if(!body||!sel)return;
- const q=(window.__setQ||'').trim().toLowerCase();let ds=[...body.querySelectorAll('details.sd')].filter(d=>!d.hidden&&!d.closest('[hidden]')&&!d.closest('[style*="display:none"],[style*="display: none"]'));if(q){const m=ds.filter(d=>d.textContent.toLowerCase().includes(q));if(m.length){ds=m;if(!m.some(d=>d.dataset.t===window.__setSel))window.__setSel=m[0].dataset.t}}
- if(!window.__setSel||!ds.some(d=>d.dataset.t===window.__setSel))window.__setSel='Income';
- const sig=ds.map(d=>d.dataset.t).join('|');if(sel.dataset.sig!==sig){sel.innerHTML=ds.map(d=>`<option value="${esc(d.dataset.t)}">${esc(d.querySelector('summary').textContent)}</option>`).join('');sel.dataset.sig=sig}
- sel.value=window.__setSel;
- body.querySelectorAll('details.sd').forEach(d=>{const on=d.dataset.t===window.__setSel;d.classList.toggle('sdh',!on);if(on){d.open=true;d.querySelector('summary').style.pointerEvents='none'}})}
-document.addEventListener('input',e=>{if(e.target&&e.target.id==='setQ'){window.__setQ=e.target.value;setupSettings()}});
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='setSel'){window.__setSel=e.target.value;setupSettings()}});
+const SETG=[['Pay and VA',['Pay','Pay changes','Extra income']],['Balances and bills',['Balances and bills','Spending limits']],['Home page',['Home page']],['Look',['Look']],['Reminders',['Reminders']],['Backup and sync',['Automatic backup','Sync between devices','Save & restore']],['App',['Password','Windows options','Updates','This phone','Setup']]];
+const setGroupOf=d=>(SETG.find(g=>g[1].includes(d.dataset.t))||SETG[SETG.length-1])[0];
+const setShown=()=>[...document.querySelectorAll('#setBody details.sd')].filter(d=>!d.hidden&&!d.closest('[hidden]')&&!d.closest('[style*="display:none"],[style*="display: none"]'));
+function setupSettings(){const list=$('#setList');if(!list||!$('#setBody'))return;
+ const ds=setShown(),gs=SETG.map(g=>g[0]).filter(n=>ds.some(d=>setGroupOf(d)===n));if(!gs.includes(window.__setSel))window.__setSel=gs[0];
+ const sig=gs.join('|');if(list.dataset.sig!==sig){list.innerHTML=gs.map(n=>`<button type="button" class="b" role="tab" data-g="${esc(n)}">${esc(n)}</button>`).join('');list.dataset.sig=sig}
+ list.querySelectorAll('button').forEach(x=>{const on=x.dataset.g===window.__setSel;x.classList.toggle('p',on);x.setAttribute('aria-selected',on)});
+ document.querySelectorAll('#setBody details.sd').forEach(d=>{const on=setGroupOf(d)===window.__setSel;d.classList.toggle('sdh',!on);const h=d.querySelector('summary');h.style.pointerEvents='none';h.tabIndex=-1;if(on)d.open=true})}
+function setFind(q){const box=$('#setHits'),words=q.trim().toLowerCase().split(/\s+/).filter(Boolean);box.innerHTML='';window.__setFound=[];if(!words.length)return;
+ setShown().forEach(d=>{const title=d.querySelector('summary').textContent.trim(),g=setGroupOf(d);
+  [d.querySelector('summary'),...d.querySelectorAll('.sdb label,.sdb button,.sdb h3')].forEach(el=>{if(el.hidden||el.style.display==='none')return;
+   const c=el.cloneNode(true);c.querySelectorAll('select,textarea').forEach(x=>x.remove());const name=c.textContent.replace(/\(\s*(px|%)?\s*\)/,'').trim()||el.getAttribute('aria-label')||'';
+   if(!name)return;const hay=(name+' '+(el.dataset.find||'')+' '+title).toLowerCase();if(words.every(w=>hay.includes(w)))window.__setFound.push({el,g,name,own:words.some(w=>(name+' '+(el.dataset.find||'')).toLowerCase().includes(w))})})});
+ window.__setFound.sort((a,b)=>b.own-a.own);
+ box.innerHTML=window.__setFound.slice(0,8).map((f,i)=>`<button type="button" class="b" data-hit="${i}">${esc(f.name.length>70?f.name.slice(0,68)+'...':f.name)}<small>${esc(f.g)}</small></button>`).join('')||'<p class="muted">No setting found.</p>'}
+function setJump(i){const f=(window.__setFound||[])[i];if(!f)return;window.__setSel=f.g;setupSettings();$('#setQ').value='';$('#setHits').innerHTML='';$('#setQ').blur();
+ document.querySelectorAll('.hit').forEach(x=>x.classList.remove('hit'));f.el.classList.add('hit');f.el.scrollIntoView({block:'center'});setTimeout(()=>f.el.classList.remove('hit'),4000)}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='setQ')setFind(e.target.value)});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.id==='setQ'&&e.key==='Enter'){e.preventDefault();setJump(0)}});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('#setList [data-g],#setHits [data-hit]');if(!t)return;if(t.dataset.g){window.__setSel=t.dataset.g;setupSettings()}else setJump(+t.dataset.hit)});
 {const _rm3=renderMore;renderMore=function(){_rm3.apply(this,arguments);try{setupSettings()}catch(e){console.error(e)}}}
 const _ddb=()=>{const p=$('#ddPop'),b=$('#ddBtn');return[p,b]};
 document.addEventListener('click',e=>{const [p,b]=_ddb();if(!p)return;if(e.target.closest('#ddBtn')){p.hidden=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden))}else if(!p.hidden){p.hidden=true;b.setAttribute('aria-expanded','false')}});
