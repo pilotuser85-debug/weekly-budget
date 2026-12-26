@@ -1,6 +1,6 @@
 {
  "name": "weekly-budget",
- "version": "1.10.54",
+ "version": "1.10.55",
  "description": "Weekly budgeting app",
  "main": "main.js",
  "author": "Weekly Budget",
@@ -30,7 +30,7 @@
   ]
  },
  "devDependencies": {
-  "electron": "^33.0.0",
+  "electron": "^45.8.2",
   "electron-builder": "^25.0.0"
  },
  "dependencies": {

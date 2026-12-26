@@ -135,6 +135,16 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
 .bl.bd{flex-wrap:wrap}.bl.bd .ask{order:5;flex-basis:100%;padding-left:34px}body.simple #weeks>p{display:none}@media(max-width:360px){#home .baltiles{grid-template-columns:minmax(0,1fr)!important}}.wk .bl[data-k]{cursor:pointer}.wk .bl:not(.bd)>.chg-link{grid-column:3;grid-row:2}@media print{.chg-link{display:none}}.chg-link{font-size:12px;color:var(--accent);text-decoration:underline;justify-self:end;background:none;border:0;padding:4px 0 4px 8px;cursor:pointer}.ask{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}.ask .b{min-height:36px;padding:4px 12px}
 .toast{right:auto!important;left:20px}@media(max-width:700px),(max-width:1000px) and (pointer:coarse){.toast{left:12px!important;bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 104px)}}
 .form label{min-width:0;max-width:100%}.form select,.form input{max-width:100%}
+.md.wide .srt{display:none}.md.wide .sr.linked .srt{display:block}.md.wide .sr.linked .srf,.md.wide .sr.linked .srk input{display:none}
+.md.wide .srw{margin:0 0 6px}.md.wide .srx{flex-direction:row;align-items:center;gap:8px;margin:4px 0;font-size:13px;color:inherit;min-height:32px}.md.wide .srx input{width:18px;height:18px;flex:none;margin:0}.md.wide .srbal[hidden]{display:none}
+.md.wide .sr.linked .srm b{display:none}
+.acards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
+.acards .agrp{grid-column:1/-1;margin:8px 0 0;font-size:14px;border-bottom:2px solid var(--accent,#1f6f5c);padding-bottom:4px}
+.acard{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);min-width:0}.acard.ended{opacity:.65}
+.acard .ahead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.acard .ainfo{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.acard .abal{font-size:18px;font-weight:700}
+.acard .aedit{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.acard.open .aedit{display:grid}
+.acard .af{display:flex;flex-direction:column;gap:2px;min-width:0;justify-content:flex-end}.acard .af.aact{grid-column:1/-1;flex-direction:row;justify-content:flex-end;gap:8px}
+.acard .af input:not([type=checkbox]),.acard .af select{width:100%!important;min-width:0;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -791,7 +801,7 @@ function renderWeeks(){
   ${bankRows(w,'rem')}${w.live&&(w.live.unpaid||w.live.overdue||w.live.pend||w.live.coming)?`<div class="note livenote">Bank accounts ${money(w.live.bank)}${w.live.unpaid?', less '+money(w.live.unpaid)+' still to pay':''}${w.live.overdue?', less '+money(w.live.overdue)+' overdue from earlier weeks':''}${w.live.pend?', less '+money(w.live.pend)+' waiting to clear':''}${w.live.coming?', plus '+money(w.live.coming)+' still to arrive':''}.</div>`:''}
   <button class="b adj" data-w="${w.wi}">Adjust week</button> <button class="b adj" data-act="qa" data-d="${iso(w.start)}">Add bill</button></div>`}).join(''):'<p class=muted>No weeks here. This month is before your starting week date (Settings).</p>';
 }
-function goAcct(id){showSec('manage');setTimeout(()=>{const n=document.querySelector('#manage input[data-k=name][data-id="'+id+'"]');if(!n)return;const d=n.closest('details');if(d&&!d.open)d.open=true;const tr=n.closest('tr');document.querySelectorAll('#manage .hl').forEach(x=>x.classList.remove('hl'));tr.classList.add('hl');tr.scrollIntoView({block:'center'});setTimeout(()=>tr.classList.remove('hl'),4000)},120)}
+function goAcct(id){showSec('manage');setTimeout(()=>{openAcctCard(id,true);const n=document.querySelector('#manage input[data-k=name][data-id="'+id+'"]');if(!n)return;const d=n.closest('details');if(d&&!d.open)d.open=true;const tr=n.closest('tr');document.querySelectorAll('#manage .hl').forEach(x=>x.classList.remove('hl'));tr.classList.add('hl');tr.scrollIntoView({block:'center'});setTimeout(()=>tr.classList.remove('hl'),4000)},120)}
 /* Ticking by hand: an item with no "Pay from" account asks which one, once, and remembers it */
 async function markPaid(key,on){
  const o=OCC[key],banks=S.accounts.filter(a=>a.type==='bank');
@@ -859,31 +869,79 @@ async function readStatements(files){
  if(!tx.length)return dialog({title:'No bills found',body:bad.map(b=>'<p>'+esc(b)+'</p>').join(''),ok:'Close',cancel:''});
  reviewStatement(Statement.findBills(tx,today()),tx,bad)}
 function knownBills(){const day=d=>d?+String(d).slice(8):0;
- return S.bills.filter(b=>b.freq!=='once').map(b=>({name:b.name||'',amount:num(b.amount),day:day(b.date)}))
-  .concat(S.accounts.filter(a=>a.type!=='bank').map(a=>({name:a.name||'',amount:num(a.payment),day:num(a.dueDay)||day(a.firstPay)})))}
+ return S.bills.filter(b=>b.freq!=='once').map(b=>({id:'b'+b.id,name:b.name||'',amount:num(effVal(b,'amount')),day:day(b.date)}))
+  .concat(S.accounts.filter(a=>a.type!=='bank').map(a=>({id:'a'+a.id,name:a.name||'',amount:num(effVal(a,'payment')),day:num(a.dueDay)||day(a.firstPay)})))}
+/* what a skipped payment is remembered by: a likely bill by name and amount, everyday spending by name */
+const skipKey=r=>r.name.toLowerCase()+(r.bill?'|'+Math.round(r.amount):'');
+/* payments on the statement that match an unpaid due date already in the app */
+function paidMatches(row,id){
+ if(!id)return[];
+ const from=pd(S.startDate||iso(today())),used=new Set();
+ const due=occurrences(from,addD(today(),15)).filter(o=>o.src===id&&!S.paid[o.key]);
+ const out=[];row.seen.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(s=>{const d=pd(s.date);if(d>today())return;
+  const o=due.filter(o=>!used.has(o.key)&&Math.abs(o.d-d)<=12*864e5).sort((a,b)=>Math.abs(a.d-d)-Math.abs(b.d-d))[0];
+  if(o){used.add(o.key);out.push({o,date:s.date,amt:s.amount})}});
+ return out}
+/* Ticks a bill the statement shows as paid. The record carries no account or bank, so no balance moves now or if it is unticked. */
+function paidFromStatement(m){
+ if(m.amt!==m.o.amt)S.amtOv[m.o.key]=m.amt;
+ S.paid[m.o.key]={d:m.date,amt:m.amt,name:m.o.name,due:iso(m.o.d),conf:1};}
 async function reviewStatement(rows,tx,bad){
  if(!rows.length)return dialog({title:'No bills found',body:'<p>No payments were found on this statement.</p>',ok:'Close',cancel:''});
- const known=knownBills();rows.forEach(r=>{const k=Statement.already(r,known);r.have=k?k.name:''});
+ const known=knownBills(),skipped=new Set(S.stmtSkip||[]);
+ rows.forEach(r=>{const k=Statement.already(r,known);r.have=k;r.target='';r.skip=skipped.has(skipKey(r))});
+ /* what you picked last time wins */
+ const memo=S.stmtMap||{};rows.forEach(r=>{const id=memo[skipKey(r)];if(id&&known.some(k=>k.id===id)){r.target=id;r.remembered=true}});
+ /* when several payments look like the same card or bill, only the closest one is linked for you */
+ known.forEach(k=>{const same=rows.filter(r=>r.have===k&&!r.remembered);if(!same.length||rows.some(r=>r.target===k.id))return;
+  const gap=r=>(Math.abs(r.amount-k.amount)<.011?0:100)+(k.day?Math.abs(+r.date.slice(8)-k.day):50);
+  same.sort((a,b)=>gap(a)-gap(b))[0].target=k.id});
  const FQ=[['monthly','Monthly'],['weekly','Weekly'],['biweekly','Every 2 weeks'],['yearly','Yearly'],['once','One time']];
  const short=d=>pd(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
- const row=(r,i)=>`<div class="sr"><label class="srk"><input type="checkbox" name="on${i}" ${r.bill&&!r.have?'checked':''} aria-label="Add ${esc(r.name)}"></label>
-  <div class="srb"><div class="srf"><label class="srn">Name<input name="n${i}" value="${esc(r.name)}"></label><label>Amount<input name="a${i}" type="number" step="0.01" value="${r.amount.toFixed(2)}"></label><label>Next due<input name="d${i}" type="date" value="${r.date}"></label><label>Repeats<select name="f${i}">${FQ.map(f=>`<option value="${f[0]}" ${f[0]===r.freq?'selected':''}>${f[1]}</option>`).join('')}</select></label></div>
-  <div class="srm">Paid ${r.seen.slice(-4).map(x=>short(x.date)+' '+money(x.amount)).join(', ')}${r.have?` <b>Already in the app as ${esc(r.have)}</b>`:''}</div></div></div>`;
- const all=rows.map(row),bills=all.filter((h,i)=>rows[i].bill),rest=all.filter((h,i)=>!rows[i].bill);
+ const label=k=>{const a=k.id[0]==='a'&&S.accounts.find(x=>x.id===k.id.slice(1));return k.name+(a?(a.type==='loan'?' (loan)':' (card)'):'')+' '+money(k.amount)};
+ const extras=(r,i,id)=>{const k=known.find(x=>x.id===id);if(!k)return'';
+  const change=Math.abs(k.amount-r.amount)>=.01?`<label class="srx"><input type="checkbox" name="up${i}"> Change its amount from ${money(k.amount)} to ${money(r.amount)}</label>`:'';
+  const paid=paidMatches(r,id).map((m,j)=>`<label class="srx"><input type="checkbox" class="srp" name="p${i}_${j}" checked> Mark paid: due ${short(iso(m.o.d))}, paid ${short(m.date)} (${money(m.amt)})</label>`).join('');
+  return change+paid||'<span class="srm">Already in the app. Nothing to change.</span>'};
+ const row=(r,i)=>`<div class="sr${r.target?' linked':''}" data-i="${i}"><label class="srk"><input type="checkbox" name="on${i}" ${r.bill&&!r.have&&!r.skip?'checked':''} aria-label="Add ${esc(r.name)}"></label>
+  <div class="srb"><div class="srt"><b>${esc(r.name)}</b> ${money(r.amount)}</div>
+  ${known.length?`<label class="srw">This is<select name="t${i}"><option value="">A new bill</option>${known.map(k=>`<option value="${esc(k.id)}" ${k.id===r.target?'selected':''}>${esc(label(k))}</option>`).join('')}</select></label>`:''}
+  <div class="srf"><label class="srn">Name<input name="n${i}" value="${esc(r.name)}"></label><label>Amount<input name="a${i}" type="number" step="0.01" value="${r.amount.toFixed(2)}"></label><label>Next due<input name="d${i}" type="date" value="${r.date}"></label><label>Repeats<select name="f${i}">${FQ.map(f=>`<option value="${f[0]}" ${f[0]===r.freq?'selected':''}>${f[1]}</option>`).join('')}</select></label></div>
+  <div class="srm">Paid ${r.seen.slice(-4).map(x=>short(x.date)+' '+money(x.amount)).join(', ')}${r.have&&!r.target?` <b>Looks like ${esc(r.have.name)}. Pick it above if it is the same.</b>`:''}</div>
+  <div class="sre">${extras(r,i,r.target)}</div></div></div>`;
+ const all=rows.map(row),pick=f=>all.filter((h,i)=>f(rows[i]));
+ const bills=pick(r=>r.target||(r.bill&&!r.skip)),rest=pick(r=>!r.target&&!r.bill&&!r.skip),old=pick(r=>!r.target&&r.skip);
  const banks=S.accounts.filter(a=>a.type==='bank'),mb=mainBank();
- const p=dialog({title:'Check the bills before adding',ok:'Add ticked bills',body:`<p>${tx.filter(t=>t.dir==='out').length} payments read. Nothing is added until you press the button. Untick what you do not want and fix any name, amount or date.</p>
+ const more=(list,title)=>list.length?`<details class="sro"><summary>${title} (${list.length})</summary><div class="srl">${list.join('')}</div></details>`:'';
+ const p=dialog({title:'Check the bills before adding',ok:'Done',body:`<p>${tx.filter(t=>t.dir==='out').length} payments read. Nothing changes until you press the button at the bottom. Payments you leave unticked are remembered and set aside next time.</p>
   ${bad.map(b=>'<p class="srm"><b>'+esc(b)+'</b></p>').join('')}
   ${banks.length?`<label>Paid from<select name="bank">${bankOpts(mb?mb.id:'')}</select></label>`:''}
-  <div class="srl">${bills.join('')||'<p>No clear bills were found. Look under other payments below.</p>'}</div>
-  ${rest.length?`<details class="sro"><summary>Other payments not picked as bills (${rest.length})</summary><div class="srl">${rest.join('')}</div></details>`:''}`});
+  <div class="srl">${bills.join('')||'<p>No new bills were found. Look under the lists below.</p>'}</div>
+  ${more(rest,'Other payments not picked as bills')}${more(old,'Skipped before')}
+  ${banks.length?`<label class="srbal" hidden>What your bank shows now (optional)<input name="bal" type="number" step="0.01" inputmode="decimal"><span class="srm">Marking bills paid does not change any balance. If the app has your bank balance from before these payments, type what your bank shows now.</span></label>`:''}`});
  const o=[...document.querySelectorAll('.ov')].pop();o.querySelector('.md').classList.add('wide');
- const okb=o.querySelector('[data-ok]'),count=()=>{const n=o.querySelectorAll('.srk input:checked').length;okb.textContent=n?'Add '+n+' bill'+(n>1?'s':''):'Add ticked bills';okb.disabled=!n};
- o.addEventListener('change',count);count();const first=o.querySelector('[data-c]');if(first)first.focus();o.querySelector('.md').scrollTop=0;
- const res=await p;if(!res)return;const v=res.v;let n=0,skipped=0;
- rows.forEach((r,i)=>{if(!v['on'+i])return;const name=(v['n'+i]||'').trim(),amt=num(v['a'+i]),date=v['d'+i];if(!name||!amt||!date){skipped++;return}
+ const okb=o.querySelector('[data-ok]'),count=()=>{
+  const n=o.querySelectorAll('.sr:not(.linked) .srk input:checked').length,pn=o.querySelectorAll('.srp:checked').length,un=o.querySelectorAll('.sre input[name^=up]:checked').length,parts=[];
+  if(n)parts.push('add '+n+' bill'+(n>1?'s':''));if(pn)parts.push('mark '+pn+' paid');if(un)parts.push('change '+un+' amount'+(un>1?'s':''));
+  const t=parts.join(', ');okb.textContent=t?t[0].toUpperCase()+t.slice(1):'Done';const bl=o.querySelector('.srbal');if(bl)bl.hidden=!pn};
+ o.addEventListener('change',e=>{const m=e.target.name&&e.target.name.match(/^t(\d+)$/);if(m){const box=e.target.closest('.sr');box.classList.toggle('linked',!!e.target.value);box.querySelector('.sre').innerHTML=extras(rows[+m[1]],+m[1],e.target.value)}count()});
+ count();const first=o.querySelector('[data-c]');if(first)first.focus();o.querySelector('.md').scrollTop=0;
+ const res=await p;if(!res)return;const v=res.v;let n=0,empty=0,marked=0,changed=0;
+ S.stmtSkip=S.stmtSkip||[];S.stmtMap=S.stmtMap||{};
+ rows.forEach((r,i)=>{const id=v['t'+i]||'',key=skipKey(r);
+  if(id){S.stmtMap[key]=id;S.stmtSkip=S.stmtSkip.filter(k=>k!==key);
+   if(v['up'+i]){const x=id[0]==='b'?S.bills.find(b=>b.id===id.slice(1)):S.accounts.find(a=>a.id===id.slice(1)),f=id[0]==='b'?'amount':'payment',d=iso(today());
+    if(x){x.chg=(x.chg||[]).filter(c=>c.date!==d);x.chg.push({date:d,amount:String(r2(r.amount))});changed++}}
+   paidMatches(r,id).forEach((m,j)=>{if(v['p'+i+'_'+j]&&!S.paid[m.o.key]){paidFromStatement(m);marked++}});return}
+  delete S.stmtMap[key];
+  if(!v['on'+i]){if(!r.have&&!S.stmtSkip.includes(key))S.stmtSkip.push(key);return}
+  const name=(v['n'+i]||'').trim(),amt=num(v['a'+i]),date=v['d'+i];if(!name||!amt||!date){empty++;return}
+  S.stmtSkip=S.stmtSkip.filter(k=>k!==key);
   const b={id:uid(),name,amount:String(r2(amt)),date,freq:v['f'+i],cat:r.cat,bank:v.bank||''};if(r.varies&&(r.cat==='Utilities'))b.varies=true;S.bills.push(b);n++});
- if(n){save();initForms();render()}
- toast(n+' bill'+(n===1?'':'s')+' added.'+(skipped?' '+skipped+' skipped because a name, amount or date was empty.':''),n?undo:null)}
+ if(marked&&v.bal!==''&&v.bal!==undefined){const b=banks.find(x=>x.id===v.bank);if(b){const nv=r2(num(v.bal));S.recon.push({id:uid(),d:iso(today()),bank:b.id,old:num(b.balance),nv});b.balance=String(nv)}}
+ save();initForms();
+ const msg=[n?n+' bill'+(n===1?'':'s')+' added':'',marked?marked+' marked paid':'',changed?changed+' amount'+(changed===1?'':'s')+' changed':''].filter(Boolean).join(', ');
+ toast((msg||'Nothing added')+'.'+(empty?' '+empty+' skipped because a name, amount or date was empty.':''),msg?undo:null)}
 $('#stmtBtn').onclick=pickStatement;
 async function quickMenu(){let k='';const opts=[['bill','A bill'],['sp','Spending'],['out','Money already taken from my bank'],['acct','A bank, card or loan'],['stmt','Bills from a bank statement (PDF or CSV)']];
  const p=dialog({title:'What do you want to add?',body:opts.map(o=>`<button type="button" class="b" data-pick="${o[0]}" style="display:block;width:100%;margin:6px 0;min-height:44px;text-align:left">${o[1]}</button>`).join(''),ok:'Cancel',cancel:''});
@@ -918,7 +976,29 @@ const catSel=(arr,id,v)=>`<select class=ed2 data-arr="${arr}" data-id="${id}" da
 const delBtn=(arr,id)=>`<button class="x del" data-arr="${arr}" data-id="${id}" title="Delete" aria-label="Delete">&times;</button>`;
 function renderAccts(){document.querySelectorAll('#manage .aSortSel').forEach(x=>{x.innerHTML=A_SORTS.map(([v,l])=>`<option value="${v}" ${(S.aSort||'')===v?'selected':''}>${l}</option>`).join('')});
  $('#acctTable').innerHTML=S.accounts.length?`<table class="cmp"><tr><th>Name</th><th>Last 4</th><th class=n>Balance</th><th class=n>Limit</th><th class=n>Original amount</th><th class=n>APR %</th><th class=n>Payment</th><th>Paid / first payment</th><th>Due day</th><th>End date</th><th class=n>Weekly spend</th><th>Pay from</th><th></th></tr>`+(()=>{const o=['bank','credit','loan'];return o.flatMap(t=>t==='bank'?S.accounts.filter(a=>a.type===t):accSort(S.accounts.filter(a=>a.type===t))).concat(S.accounts.filter(a=>!o.includes(a.type)))})().map((a,i,arr)=>(i&&arr[i-1].type===a.type?'':`<tr class="grp"><td colspan=13>${({bank:'Bank accounts',credit:'Credit cards',loan:'Loans'})[a.type]||a.type}</td></tr>`)+`<tr${(a.paidOff||(a.endDate&&a.endDate<iso(today())))?' class=ended':''}><td><span class=note>${a.type}</span><br>${inp('accounts',a.id,'name','text',a.name,120)}</td><td>${inp('accounts',a.id,'last4','text',a.last4,52)}</td><td class=n>${inp('accounts',a.id,'balance','number',a.balance,88)}</td><td class=n>${a.type==='credit'?inp('accounts',a.id,'limit','number',a.limit,76):'-'}</td><td class=n>${a.type==='loan'?inp('accounts',a.id,'orig','number',a.orig,88):'-'}</td><td class=n>${a.type!=='bank'?inp('accounts',a.id,'apr','number',a.apr,56):'-'}</td><td class=n>${a.type!=='bank'?inp('accounts',a.id,'payment','number',effVal(a,'payment'),72):'-'}</td><td class=fq>${a.type!=='bank'?`<select class=ed2 data-arr=accounts data-id="${a.id}" data-k=freq><option value=monthly ${(a.freq||'monthly')==='monthly'?'selected':''}>Monthly</option><option value=weekly ${a.freq==='weekly'?'selected':''}>Weekly</option><option value=biweekly ${a.freq==='biweekly'?'selected':''}>Every 2 weeks</option></select>${a.freq==='biweekly'||a.freq==='weekly'||a.type==='loan'?inp('accounts',a.id,'firstPay','date',a.firstPay,128):''}`:'-'}</td><td>${a.type!=='bank'?inp('accounts',a.id,'dueDay','number',a.dueDay,48):'-'}</td><td>${a.type!=='bank'?inp('accounts',a.id,'endDate','date',a.endDate,128):'-'}</td><td class=n>${a.type==='credit'?inp('accounts',a.id,'spend','number',a.spend,72):'-'}</td><td>${a.type!=='bank'?bankSel('accounts',a.id,a.bank):'-'}</td><td>${a.type==='credit'?`<button class="b" data-act=det data-id="${a.id}">Details</button> `:''}${hist('accounts',a)}${delBtn('accounts',a.id)}</td></tr>`).join('')+'</table><p class=muted>Edit any value directly in the table. Changes save when you click away or press Enter.</p>':'';
+ acctCards();
 }
+/* one card per account: the key facts, with Edit to open every field */
+const openAccts=new Set();
+function acctCards(){const box=$('#acctTable'),t=box.querySelector('table');if(!t)return;
+ const head=[...t.rows[0].cells].map(c=>c.textContent.trim()),wrap=document.createElement('div');wrap.className='acards';
+ [...t.rows].slice(1).forEach(tr=>{
+  if(tr.classList.contains('grp')){const h=document.createElement('h3');h.className='agrp';h.textContent=tr.textContent;wrap.appendChild(h);return}
+  const cells=[...tr.cells],nameIn=cells[0].querySelector('input'),id=nameIn&&nameIn.dataset.id,a=S.accounts.find(x=>x.id===id);if(!a)return;
+  const card=document.createElement('div'),open=openAccts.has(id);card.className='acard'+(tr.classList.contains('ended')?' ended':'')+(open?' open':'');card.dataset.id=id;
+  const bank=S.accounts.find(x=>x.id===a.bank),pay=num(effVal(a,'payment'));
+  const facts=a.type==='bank'?[a.last4?'Ends in '+a.last4:'']:[pay?money(pay)+(a.freq==='weekly'?' weekly':a.freq==='biweekly'?' every 2 weeks':' a month'):'No payment set',num(a.dueDay)?'due day '+num(a.dueDay):'',num(a.apr)?num(a.apr)+'% APR':'',a.type==='credit'&&num(a.limit)?'limit '+money(num(a.limit)):'',a.endDate?'ends '+fmt(pd(a.endDate))+', '+a.endDate.slice(0,4):'',bank?'from '+bank.name:''];
+  card.innerHTML=`<div class="ahead"><div class="ainfo"><b>${esc(a.name||'Unnamed')}</b><span class="abal">${money(num(a.balance))}${a.type==='bank'?'':' owed'}</span><span class="note">${esc(facts.filter(Boolean).join(', '))}</span></div><button type="button" class="b" data-aedit="${esc(id)}" aria-expanded="${open}">${open?'Done':'Edit'}</button></div><div class="aedit"></div>`;
+  const body=card.querySelector('.aedit');
+  cells.forEach((c,i)=>{if(!c.querySelector('input,select,button'))return;const f=document.createElement('div');f.className='af'+(head[i]?'':' aact');
+   if(head[i]){const l=document.createElement('span');l.className='note';l.textContent=head[i];f.appendChild(l)}
+   if(i===0){const n=c.querySelector('.note');if(n)n.remove();const br=c.querySelector('br');if(br)br.remove()}
+   while(c.firstChild)f.appendChild(c.firstChild);
+   const el=f.querySelector('input,select');if(el&&head[i]&&!el.getAttribute('aria-label'))el.setAttribute('aria-label',head[i]);body.appendChild(f)});
+  wrap.appendChild(card)});
+ box.innerHTML='';box.appendChild(wrap)}
+function openAcctCard(id,on){const c=document.querySelector('#acctTable .acard[data-id="'+id+'"]');if(!c)return;openAccts[on?'add':'delete'](id);c.classList.toggle('open',on);const b=c.querySelector('[data-aedit]');b.textContent=on?'Done':'Edit';b.setAttribute('aria-expanded',String(on));fitManage()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aedit]');if(b)openAcctCard(b.dataset.aedit,!openAccts.has(b.dataset.aedit))});
 function renderBills(){
  const q=S.bSearch.toLowerCase();let L=S.bills.filter(b=>(!q||(b.name||'').toLowerCase().includes(q)||(b.last4||'').includes(q))&&(!S.bCat||b.cat===S.bCat));
  const so={date:(a,b)=>(a.date||'').localeCompare(b.date||''),name:(a,b)=>(a.name||'').localeCompare(b.name||''),amount:(a,b)=>num(b.amount)-num(a.amount),amountl:(a,b)=>num(a.amount)-num(b.amount),datel:(a,b)=>(b.date||'').localeCompare(a.date||''),namez:(a,b)=>(b.name||'').localeCompare(a.name||''),cat:(a,b)=>(a.cat||'').localeCompare(b.cat||'')}[S.bSort];L=L.slice().sort(so);
