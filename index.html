@@ -68,6 +68,7 @@ button.x{border:0;background:none;color:var(--neg);cursor:pointer;font-size:18px
 .prog{height:8px;border-radius:5px;background:var(--border);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--accent)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:200}
 .md{background:var(--surface);color:var(--text);border-radius:14px;padding:18px;width:min(440px,92vw);max-height:90vh;overflow:auto}
+.md.wide{width:min(820px,96vw)}.md.wide .mf{position:sticky;bottom:-18px;background:var(--surface);padding:10px 0 14px;margin-bottom:-18px;border-top:1px solid var(--border)}.srl{display:flex;flex-direction:column}.sr{display:flex;gap:8px;padding:10px 0;border-top:1px solid var(--border)}.srk{flex:0 0 32px;align-items:center;padding-top:14px}.srk input{width:22px;height:22px}.srb{flex:1;min-width:0}.srf{display:flex;flex-wrap:wrap;gap:8px}.srf label{flex:1 1 112px;min-width:0}.srf label.srn{flex:2 1 180px}.srf input,.srf select{width:100%;min-width:0;box-sizing:border-box}.srm{font-size:12px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}.srm b{color:var(--text);margin-left:6px}.sro summary{cursor:pointer;min-height:36px}
 .md h3{margin:0 0 10px}.mb{display:flex;flex-direction:column;gap:10px;font-size:14px}.mb label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}.mb p{margin:0}
 .mf{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--accent);color:#fff;padding:10px 16px;border-radius:8px;z-index:300}
@@ -208,6 +209,7 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
   <label>Category<select name="cat" id="catAdd"></select></label>
   <button class="b p" id="addBill">Add bill</button>
  </div>
+ <div class="form"><button class="b p" id="stmtBtn" type="button">Find bills in a bank statement (PDF or CSV)</button><span class="muted">You review everything before it is added. The statement is read on this device and is not saved or sent anywhere.</span></div>
  <div class="form"><label>Import bills CSV<input type="file" id="billCsv" accept=".csv,.txt,text/csv"></label>
   <button class="b" id="billTmpl">Download template</button><button class="b" id="billExp">Export my bills</button>
   <span class="muted">Columns: name, amount, dueDate, frequency, category, last4, payFrom, endDate. Matching names are updated.</span></div>
@@ -832,10 +834,60 @@ function recordSpend(v){v.id=uid();S.spendLog.push(v);const r=paySpend(v);save()
 async function spendDialog(){const b=banks(),def=(b.find(a=>/check/i.test(a.name||''))||b[0]||{}).id||'';
  const q=await dialog({title:'Add spending',body:`<label>Amount<input name="a" type="number" step="0.01" inputmode="decimal"></label><label>Category<select name="c">${$('#spCat').innerHTML}</select></label><label>Note<input name="n"></label><label>Date<input name="d" type="date" value="${iso(today())}"></label>${b.length?`<label>Paid from<select name="bank">${b.map(a=>`<option value="${esc(a.id)}" ${a.id===def?'selected':''}>${esc(a.name)}</option>`).join('')}<option value="">Don't change a bank balance</option></select></label>`:''}`});
  if(!q||!num(q.v.a))return;recordSpend({date:q.v.d||iso(today()),amount:q.v.a,cat:q.v.c,note:q.v.n,freq:'none',bank:q.v.bank||''})}
-async function quickMenu(){let k='';const opts=[['bill','A bill'],['sp','Spending'],['out','Money already taken from my bank'],['acct','A bank, card or loan']];
+/* ---------- bills from a bank statement (PDF or CSV) ---------- */
+let pdfLib=null;
+function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(new Error('missing '+src));document.head.appendChild(e)})}
+function loadPdfLib(){if(!pdfLib)pdfLib=(async()=>{await loadScript('lib/pdf.min.js');await loadScript('lib/pdf.worker.min.js');await loadScript('lib/statement.js')})().catch(e=>{pdfLib=null;throw e});return pdfLib}
+async function statementText(file){
+ const lib=window['pdfjs-dist/build/pdf']||window.pdfjsLib;
+ const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise,items=[];
+ for(let p=1;p<=doc.numPages;p++){const c=await(await doc.getPage(p)).getTextContent();c.items.forEach(i=>items.push({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,page:p}))}
+ await doc.destroy();return items}
+function pickStatement(){let f=$('#stmtFile');if(f)f.remove();f=document.createElement('input');f.type='file';f.id='stmtFile';f.accept=window.AndroidBridge?'':'.pdf,.csv,application/pdf,text/csv';f.multiple=true;f.hidden=true;
+ f.onchange=()=>{const files=[...f.files];if(files.length)readStatements(files)};document.body.appendChild(f);f.click()}
+async function readStatements(files){
+ toast('Reading the statement...');let tx=[];const bad=[];
+ try{await loadPdfLib()}catch(e){return toast('The statement reader could not be loaded. Reinstall the latest version.')}
+ for(const f of files){let pdf=false;
+  try{pdf=(await f.slice(0,5).text())==='%PDF-'||/\.pdf$/i.test(f.name);
+   if(!pdf&&/\.(xlsx?|ods|qfx|ofx|qbo)$/i.test(f.name)){bad.push(f.name+': this file type cannot be read. Download the CSV or PDF version from your bank website.');continue}
+   const t=pdf?Statement.transactions(Statement.toLines(await statementText(f))):Statement.fromCSV(await f.text());
+   if(t.length)tx=tx.concat(t);else bad.push(f.name+(pdf?': no transactions could be read. If it is a scan or photo, download the statement from your bank website instead.':': no transactions could be read. The file needs a date, a description and an amount on each line.'))}
+  catch(e){bad.push(f.name+(e&&e.name==='PasswordException'?': this PDF has a password. Save a copy without one and try again.':pdf?': could not be opened as a PDF.':': could not be read.'))}}
+ document.querySelectorAll('.toast').forEach(x=>x.remove());
+ if(!tx.length)return dialog({title:'No bills found',body:bad.map(b=>'<p>'+esc(b)+'</p>').join(''),ok:'Close',cancel:''});
+ reviewStatement(Statement.findBills(tx,today()),tx,bad)}
+function knownBills(){const day=d=>d?+String(d).slice(8):0;
+ return S.bills.filter(b=>b.freq!=='once').map(b=>({name:b.name||'',amount:num(b.amount),day:day(b.date)}))
+  .concat(S.accounts.filter(a=>a.type!=='bank').map(a=>({name:a.name||'',amount:num(a.payment),day:num(a.dueDay)||day(a.firstPay)})))}
+async function reviewStatement(rows,tx,bad){
+ if(!rows.length)return dialog({title:'No bills found',body:'<p>No payments were found on this statement.</p>',ok:'Close',cancel:''});
+ const known=knownBills();rows.forEach(r=>{const k=Statement.already(r,known);r.have=k?k.name:''});
+ const FQ=[['monthly','Monthly'],['weekly','Weekly'],['biweekly','Every 2 weeks'],['yearly','Yearly'],['once','One time']];
+ const short=d=>pd(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ const row=(r,i)=>`<div class="sr"><label class="srk"><input type="checkbox" name="on${i}" ${r.bill&&!r.have?'checked':''} aria-label="Add ${esc(r.name)}"></label>
+  <div class="srb"><div class="srf"><label class="srn">Name<input name="n${i}" value="${esc(r.name)}"></label><label>Amount<input name="a${i}" type="number" step="0.01" value="${r.amount.toFixed(2)}"></label><label>Next due<input name="d${i}" type="date" value="${r.date}"></label><label>Repeats<select name="f${i}">${FQ.map(f=>`<option value="${f[0]}" ${f[0]===r.freq?'selected':''}>${f[1]}</option>`).join('')}</select></label></div>
+  <div class="srm">Paid ${r.seen.slice(-4).map(x=>short(x.date)+' '+money(x.amount)).join(', ')}${r.have?` <b>Already in the app as ${esc(r.have)}</b>`:''}</div></div></div>`;
+ const all=rows.map(row),bills=all.filter((h,i)=>rows[i].bill),rest=all.filter((h,i)=>!rows[i].bill);
+ const banks=S.accounts.filter(a=>a.type==='bank'),mb=mainBank();
+ const p=dialog({title:'Check the bills before adding',ok:'Add ticked bills',body:`<p>${tx.filter(t=>t.dir==='out').length} payments read. Nothing is added until you press the button. Untick what you do not want and fix any name, amount or date.</p>
+  ${bad.map(b=>'<p class="srm"><b>'+esc(b)+'</b></p>').join('')}
+  ${banks.length?`<label>Paid from<select name="bank">${bankOpts(mb?mb.id:'')}</select></label>`:''}
+  <div class="srl">${bills.join('')||'<p>No clear bills were found. Look under other payments below.</p>'}</div>
+  ${rest.length?`<details class="sro"><summary>Other payments not picked as bills (${rest.length})</summary><div class="srl">${rest.join('')}</div></details>`:''}`});
+ const o=[...document.querySelectorAll('.ov')].pop();o.querySelector('.md').classList.add('wide');
+ const okb=o.querySelector('[data-ok]'),count=()=>{const n=o.querySelectorAll('.srk input:checked').length;okb.textContent=n?'Add '+n+' bill'+(n>1?'s':''):'Add ticked bills';okb.disabled=!n};
+ o.addEventListener('change',count);count();const first=o.querySelector('[data-c]');if(first)first.focus();o.querySelector('.md').scrollTop=0;
+ const res=await p;if(!res)return;const v=res.v;let n=0,skipped=0;
+ rows.forEach((r,i)=>{if(!v['on'+i])return;const name=(v['n'+i]||'').trim(),amt=num(v['a'+i]),date=v['d'+i];if(!name||!amt||!date){skipped++;return}
+  const b={id:uid(),name,amount:String(r2(amt)),date,freq:v['f'+i],cat:r.cat,bank:v.bank||''};if(r.varies&&(r.cat==='Utilities'))b.varies=true;S.bills.push(b);n++});
+ if(n){save();initForms();render()}
+ toast(n+' bill'+(n===1?'':'s')+' added.'+(skipped?' '+skipped+' skipped because a name, amount or date was empty.':''),n?undo:null)}
+$('#stmtBtn').onclick=pickStatement;
+async function quickMenu(){let k='';const opts=[['bill','A bill'],['sp','Spending'],['out','Money already taken from my bank'],['acct','A bank, card or loan'],['stmt','Bills from a bank statement (PDF or CSV)']];
  const p=dialog({title:'What do you want to add?',body:opts.map(o=>`<button type="button" class="b" data-pick="${o[0]}" style="display:block;width:100%;margin:6px 0;min-height:44px;text-align:left">${o[1]}</button>`).join(''),ok:'Cancel',cancel:''});
  const o=[...document.querySelectorAll('.ov')].pop();o.querySelector('[data-ok]').classList.remove('p');o.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{k=b.dataset.pick;o.querySelector('[data-ok]').click()});
- await p;if(k==='bill')return quickAdd();if(k==='sp')return spendDialog();if(k==='out')return moneyOut();if(k==='acct')return addAccountJump()}
+ await p;if(k==='bill')return quickAdd();if(k==='sp')return spendDialog();if(k==='out')return moneyOut();if(k==='acct')return addAccountJump();if(k==='stmt')return pickStatement()}
 if(!window.AndroidBridge){const f=document.createElement('button');f.id='fabd';f.textContent='+';f.title='Quick add (Ctrl+N)';f.setAttribute('aria-label','Quick add');f.onclick=quickMenu;document.body.appendChild(f)}
 function dayLbl(d){return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+d.getDate()}
 const mainBank=()=>{const bs=S.accounts.filter(a=>a.type==='bank');return bs.find(a=>a.id===S.matchBank)||bs.find(a=>/check/i.test(a.name||''))||bs[0]};

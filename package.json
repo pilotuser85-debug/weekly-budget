@@ -1,6 +1,6 @@
 {
  "name": "weekly-budget",
- "version": "1.10.51",
+ "version": "1.10.52",
  "description": "Weekly budgeting app",
  "main": "main.js",
  "author": "Weekly Budget",
@@ -11,6 +11,7 @@
    "main.js",
    "preload.js",
    "index.html",
+   "lib/**/*",
    "icon.png"
   ],
   "win": {
