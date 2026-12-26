@@ -500,7 +500,7 @@ function payFor(wi){if(S.weekPay[wi]!==undefined&&S.weekPay[wi]!=='')return{v:nu
 function computeWeeks(){
  const first=weekStartOf(pd(S.startDate||'2026-12-01'));
  const yEnd=new Date(S.year+1,0,8),ahead=addD(today(),372),end=yEnd>ahead?yEnd:ahead;
- let carry=S.start===''?startBase():num(S.start);const weeks=[],cum={};
+ let carry=S.start===''?startBase():num(S.start),odue=0;const weeks=[],cum={},hasBank=S.accounts.some(a=>a.type==='bank'),tNow=today(),floor=S.trackFrom?pd(S.trackFrom):weekStartOf(tNow);
  for(let w=first;w<end;w=addD(w,7)){
   const we=addD(w,7),wi=iso(w);
   const bills=occurrences(w,we);
@@ -512,10 +512,20 @@ function computeWeeks(){
   const extra=S.extra.filter(x=>extraHit(x,w,we));const extraT=extra.reduce((s,x)=>s+num(x.amount),0);
   const pf=payFor(wi),pay=pf.v;
   const anchored=S.anchors[wi]!==undefined&&S.anchors[wi]!=='';
-  const prev=anchored?num(S.anchors[wi]):carry;
-  const expected=prev+pay+va+extraT,total=bills.filter(b=>!b.noncash).reduce((s,b)=>s+b.amt,0),rem=expected-total;
+  let prev=anchored?num(S.anchors[wi]):carry;
+  const total=bills.filter(b=>!b.noncash).reduce((s,b)=>s+b.amt,0);
+  /* this week: what is in the banks now, less what has not come out yet, plus income that has not arrived */
+  let live=null;
+  if(hasBank&&w<=tNow&&tNow<we){
+   const unpaid=r2(bills.filter(b=>!b.noncash&&!S.paid[b.key]).reduce((s,b)=>s+b.amt,0)),pend=r2(Object.values(S.paid).reduce((s,r)=>s+num(r.pendAmt),0));
+   const pdte=payDayIn(w),payDue=pay&&pdte&&pdte>tNow&&!(S.depDone&&S.depDone[wi])&&!depFor(wi,'')?pay:0;
+   const coming=r2(payDue+vas.filter(v=>v.date>tNow&&!depFor(wi,v.key)).reduce((s,v)=>s+v.amt,0)+extra.filter(x=>{for(let d=addD(tNow,1);d<we;d=addD(d,1))if(extraHit(x,d,addD(d,1)))return true;return false}).reduce((s,x)=>s+num(x.amount),0));
+   live={bank:r2(bankTotal()),unpaid,overdue:r2(odue),pend,coming};
+   prev=r2(live.bank-unpaid-live.overdue-pend+coming+total-pay-va-extraT)}
+  else if(we<=tNow)odue+=bills.filter(b=>!b.noncash&&b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=floor&&!S.paid[b.key]).reduce((s,b)=>s+b.amt,0);
+  const expected=prev+pay+va+extraT,rem=r2(expected-total);
   const paidT=bills.filter(b=>S.paid[b.key]&&!b.noncash).reduce((s,b)=>s+b.amt,0);
-  weeks.push({wi,start:w,end:addD(w,6),bills,va,vaDate,vas,payFc:pf.fc,extra,extraT,prev,prevAuto:carry,anchored,pay,payAdj:pf.adj,payHits:pf.hits,goalDone:done,expected,total,paidT,rem});carry=rem;
+  weeks.push({wi,start:w,end:addD(w,6),bills,va,vaDate,vas,payFc:pf.fc,extra,extraT,prev,prevAuto:carry,anchored:anchored&&!live,live,pay,payAdj:pf.adj,payHits:pf.hits,goalDone:done,expected,total,paidT,rem});carry=rem;
  }
  return weeks;
 }
@@ -604,10 +614,12 @@ async function matchBank(){
   ${banks.length?row('upd',true,'Also save this as the account balance',0).replace(/<span>[^<]*<\/span><\/label>$/,'</label>'):''}`});
  const o=[...document.querySelectorAll('.ov')].pop(),q=n=>o.querySelector('[name="'+n+'"]');
  const vals=()=>Object.fromEntries([...o.querySelectorAll('[name]')].map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));
- const show=()=>{const v=vals(),el=o.querySelector('#mbOut');if(v.bal===''){el.textContent='Enter your balance to see what will be left.';return}const c=calc(v.wk,v);el.textContent='Left after these bills: '+money(c.left)+(c.later?' (includes '+money(c.later)+' still to arrive)':'')};
+ const liveLeft=v=>{const a=banks.find(x=>x.id===v.acct);return a&&cur&&v.wk===cur.wi&&cur.live?r2(cur.rem-num(a.balance)+num(v.bal)):null};
+ const show=()=>{const v=vals(),el=o.querySelector('#mbOut'),isLive=banks.length&&cur&&cur.live&&v.wk===cur.wi,up=o.querySelector('[name=upd]');o.querySelector('#mbLists').hidden=!!isLive;if(up)up.closest('label').hidden=!!isLive;if(v.bal===''){el.textContent='Enter your balance to see what will be left.';return}const lv=liveLeft(v);if(lv!==null){el.textContent='Left after bills, all bank accounts: '+money(lv);return}const c=calc(v.wk,v);el.textContent='Left after these bills: '+money(c.left)+(c.later?' (includes '+money(c.later)+' still to arrive)':'')};
  o.addEventListener('input',e=>{if(e.target.name==='acct'){const a=banks.find(x=>x.id===e.target.value);q('bal').value=a?num(a.balance):''}if(e.target.name==='wk')o.querySelector('#mbLists').innerHTML=lists(e.target.value);show()});
  show();
  const r=await pr;if(!r)return;const v=r.v;if(v.bal===''){toast('No balance entered, so nothing changed.');return}
+ const lv=liveLeft(v);if(lv!==null){const b=banks.find(x=>x.id===v.acct);S.matchBank=b.id;b.balance=String(r2(num(v.bal)));if(num(v.bal)>num(b.startBal))b.startBal=b.balance;save();toast((b.name||'Account')+' updated. Left after bills: '+money(lv),undo);return}
  const c=calc(v.wk,v);S.anchors[v.wk]=String(c.start);
  const a=banks.find(x=>x.id===v.acct);if(a){S.matchBank=a.id;if(v.upd){a.balance=String(r2(num(v.bal)));if(num(v.bal)>num(a.startBal))a.startBal=a.balance}}
  save();toast('Week of '+fmt(pd(v.wk))+' now shows '+money(c.left)+' remaining.',undo);
@@ -616,14 +628,14 @@ function computeWeeksFor(last){const y=S.year;S.year=Math.max(last.getFullYear()
 async function adjustWeek(wi){
  const w=W.find(x=>x.wi===wi);if(!w)return;
  const r=await dialog({title:'Adjust week of '+fmt(w.start),body:`
-  <label>Balance at start of this week<input name="bal" type="number" step="0.01" value="${S.anchors[wi]??''}" placeholder="${w.prevAuto.toFixed(2)}"></label>
-  <p class="note">This is the amount before this week's paycheck and bills, not what the bank shows today. To use today's bank figure, use "What's in checking now" at the top of the Weekly page. Leave blank to use the calculated carry-over.</p>
+  ${w.live?'<p class="note">This week follows your bank balances. To correct it, use "What\'s in checking now" at the top of the Weekly page.</p>':`<label>Balance at start of this week<input name="bal" type="number" step="0.01" value="${S.anchors[wi]??''}" placeholder="${w.prevAuto.toFixed(2)}"></label>
+  <p class="note">This is the amount before this week's paycheck and bills, not what the bank shows today. Leave blank to use the calculated carry-over.</p>`}
   <label>Pay for this week only<input name="pay" type="number" step="0.01" value="${S.weekPay[wi]??''}" placeholder="${payFor(wi).adj?'':payFor(wi).v.toFixed(2)}"></label>
   <label>Add extra income - label<input name="xl" placeholder="Overtime, refund..."></label>
   <label>Add extra income - amount<input name="xa" type="number" step="0.01"></label>`});
  if(!r)return;
  const v=r.v;
- if(v.bal==='')delete S.anchors[wi];else S.anchors[wi]=v.bal;
+ if(v.bal===''){delete S.anchors[wi]}else if(v.bal!==undefined)S.anchors[wi]=v.bal;
  if(v.pay==='')delete S.weekPay[wi];else S.weekPay[wi]=v.pay;
  if(num(v.xa))S.extra.push({id:uid(),date:wi,label:v.xl||'Extra income',amount:v.xa});
  save();
@@ -761,7 +773,7 @@ function renderWeeks(){
  if(S.view==='month')renderMonthView(ws);
  ws.forEach(w=>w.bills.forEach(b=>OCC[b.key]=b));
  $('#weekGrid').innerHTML=ws.length?ws.map(w=>{const cls=w.rem<0?'over':w.rem<num(S.low)?'low':'';return `<div class="wk ${cls}${w.wi===curWi?' cur':''}" data-wi="${w.wi}"><h3><span>Week of ${fmt(w.start)}</span>${w.rem<0?'<span class=badge>Over budget</span>':cls?'<span class="badge w">Low</span>':w.end>=today()?'<span class="badge ok">Covered</span>':''}</h3><div class=d>${fmt(w.start)} - ${fmt(w.end)}, ${w.end.getFullYear()}${w.wi===curWi?' <span class=curtag>This week</span>':''}</div>
-  <div class="row co"><span>Left over from last week${w.anchored?' <span class=note>(set manually)</span>':''}</span><span>${money(w.prev)}</span></div>
+  <div class="row co"><span>Left over from last week${w.anchored?' <span class=note>(set manually)</span>':w.live?' <span class=note>(from your banks)</span>':''}</span><span>${money(w.prev)}</span></div>
   <div class=row><span>${(S.payFreq||'weekly')==='weekly'?'Weekly pay':'Paycheck'}${w.payAdj?' <span class=note>(adjusted)</span>':''}${w.payFc?' <span class=note>(estimate)</span>':''}${!w.payAdj&&w.payHits===0?' <span class=note>(none this week)</span>':''}${w.payHits>1?' <span class=note>('+w.payHits+' paychecks)</span>':''}</span><span>${money(w.pay)}</span></div>
   ${w.goalDone&&w.goalDone.length?`<div class="row va"><span>Goal reached: ${esc(w.goalDone.join(', '))}</span><span></span></div>`:''}
   ${w.vas.map(v=>`<div class="row va"><span>VA benefits (${fmt(v.date)})${v.changed?` <span class=note>(${v.amt?'changed':'skipped'})</span>`:''} <button class="b vaed" data-act="vaed" data-k="${v.key}">Change</button></span><span>${signed(v.amt)}</span></div>`).join('')}
@@ -773,7 +785,7 @@ function renderWeeks(){
   <div class=row><span>Total bills</span><span class="${w.total<0?'pos':'neg'}">${money(w.total)}</span></div>
   ${w.paidT>0?`<div class=row><span>Still to pay</span><span>${money(w.total-w.paidT)}</span></div>`:''}
   <div class="row t"><span>Left after bills</span><span class="${w.rem<0?'neg':w.rem<num(S.low)?'warn':'pos'}">${money(w.rem)}</span></div>
-  ${bankRows(w,'rem')}
+  ${bankRows(w,'rem')}${w.live&&(w.live.unpaid||w.live.overdue||w.live.pend||w.live.coming)?`<div class="note livenote">Bank accounts ${money(w.live.bank)}${w.live.unpaid?', less '+money(w.live.unpaid)+' still to pay':''}${w.live.overdue?', less '+money(w.live.overdue)+' overdue from earlier weeks':''}${w.live.pend?', less '+money(w.live.pend)+' waiting to clear':''}${w.live.coming?', plus '+money(w.live.coming)+' still to arrive':''}.</div>`:''}
   <button class="b adj" data-w="${w.wi}">Adjust week</button> <button class="b adj" data-act="qa" data-d="${iso(w.start)}">Add bill</button></div>`}).join(''):'<p class=muted>No weeks here. This month is before your starting week date (Settings).</p>';
 }
 function goAcct(id){showSec('manage');setTimeout(()=>{const n=document.querySelector('#manage input[data-k=name][data-id="'+id+'"]');if(!n)return;const d=n.closest('details');if(d&&!d.open)d.open=true;const tr=n.closest('tr');document.querySelectorAll('#manage .hl').forEach(x=>x.classList.remove('hl'));tr.classList.add('hl');tr.scrollIntoView({block:'center'});setTimeout(()=>tr.classList.remove('hl'),4000)},120)}
@@ -826,13 +838,14 @@ async function quickMenu(){let k='';const opts=[['bill','A bill'],['sp','Spendin
  await p;if(k==='bill')return quickAdd();if(k==='sp')return spendDialog();if(k==='out')return moneyOut();if(k==='acct')return addAccountJump()}
 if(!window.AndroidBridge){const f=document.createElement('button');f.id='fabd';f.textContent='+';f.title='Quick add (Ctrl+N)';f.setAttribute('aria-label','Quick add');f.onclick=quickMenu;document.body.appendChild(f)}
 function dayLbl(d){return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+' '+d.getDate()}
-function bankRows(w,mode){const bs=S.accounts.filter(a=>a.type==='bank');if(bs.length<2)return'';
+const mainBank=()=>{const bs=S.accounts.filter(a=>a.type==='bank');return bs.find(a=>a.id===S.matchBank)||bs.find(a=>/check/i.test(a.name||''))||bs[0]};
+function bankRows(w,mode){const bs=S.accounts.filter(a=>a.type==='bank');if(bs.length<2||w.end<today())return'';const main=mainBank();
  const cum={};bs.forEach(b=>cum[b.id]=0);let rows=null;
  for(const x of W){bs.forEach(b=>{x.bills.forEach(o=>{if(o.bank===b.id&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!S.paid[o.key])cum[b.id]+=o.amt})});
   if(x===w||x.wi===w.wi){const base=mode==='exp'?w.expected:w.rem;const own={};let oth=0;
-   bs.forEach((b,i)=>{if(i===0)return;
+   bs.forEach(b=>{if(b===main)return;
     own[b.id]=num(b.balance)-(cum[b.id]-(mode==='exp'?x.bills.filter(o=>o.bank===b.id&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!S.paid[o.key]).reduce((t,o)=>t+o.amt,0):0));oth+=own[b.id]});
-   own[bs[0].id]=base-oth;rows=bs.map(b=>`<div class="row bk"><span class="note">${esc(b.name||'Account')}</span><span class="note ${own[b.id]<0?'neg':''}">${money(own[b.id])}</span></div>`).join('');break}}
+   own[main.id]=base-oth;rows=bs.map(b=>`<div class="row bk"><span class="note">${esc(b.name||'Account')}</span><span class="note ${own[b.id]<0?'neg':''}">${money(own[b.id])}</span></div>`).join('');break}}
  return rows||''}
 function renderOverview(){
  const yr=W.filter(w=>wD(w).getFullYear()==S.year);
@@ -1168,6 +1181,12 @@ function dataIssues(){const o=[],t=today();
 function lineChart(pts,color,fmtX){if(pts.length<2)return'';const W0=600,H=130,pad=8,mn=Math.min(...pts.map(p=>p.v),0),mx=Math.max(...pts.map(p=>p.v),1),X=i=>pad+i*(W0-2*pad)/(pts.length-1),Y=v=>H-pad-(v-mn)/(mx-mn||1)*(H-2*pad);
  const lo=pts.reduce((a,p,i)=>p.v<pts[a].v?i:a,0);
  return `<svg class="chart" viewBox="0 0 ${W0} ${H+16}" preserveAspectRatio="none"><line x1="0" x2="${W0}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--border)"/><polyline fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>X(i).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}"/><circle cx="${X(lo)}" cy="${Y(pts[lo].v)}" r="5" fill="var(--neg)"/></svg><div class="note">Lowest: ${money(pts[lo].v)} (${esc(pts[lo].x)}) - highest: ${money(Math.max(...pts.map(p=>p.v)))}</div>`}
+/* Banks that money has come out of this week, with what is left in each after its bills still to pay */
+function pulledThisWeek(w){const a=iso(w.start),b=iso(w.end),out={},main=(mainBank()||{}).id,inWk=d=>d>=a&&d<=b,keys=new Set(w.bills.map(x=>x.key));
+ Object.entries(S.paid).forEach(([k,r])=>{const id=r.bank||r.pend;if(id&&(keys.has(k)||inWk(r.d||'')))out[id]=(out[id]||0)+num(r.bank?r.bankAmt:r.pendAmt)});
+ S.spendLog.forEach(x=>{if(x.bank&&inWk(x.date||'')&&x.date<=iso(today()))out[x.bank]=(out[x.bank]||0)+num(x.amount)});
+ return S.accounts.filter(x=>x.type==='bank'&&out[x.id]>0).map(x=>{const due=w.bills.filter(o=>!o.noncash&&!S.paid[o.key]&&(o.bank===x.id||(x.id===main&&!S.accounts.some(c=>c.id===o.bank)))).reduce((s,o)=>s+o.amt,0),pend=Object.values(S.paid).reduce((s,r)=>s+(r.pend===x.id?num(r.pendAmt):0),0);
+  return{name:x.name||'Bank account',out:r2(out[x.id]),left:r2(num(x.balance)-due-pend)}})}
 function renderMore(){
  const t=today(),wk=W.find(w=>w.start<=t&&t<addD(w.start,7));let hasPay=false;try{hasPay=(JSON.parse(TPRAW).checks||[]).some(c=>+c.net>0)}catch(e){}
  let top=S.simple?(hasPay?payCard():''):payCard()+avgPayCard();
@@ -1182,8 +1201,9 @@ function renderMore(){
  const pend=Object.entries(S.paid).filter(([,v])=>v.pend);
  if(pend.length)top+=`<h2>Pending payments</h2><div class="tile">`+pend.map(([k,v])=>`<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="flex:1">${esc(v.name||k)} <span class=note>${v.d}</span></span><b>${money(num(v.pendAmt))}</b><button class="b" data-act="clear" data-key="${esc(k)}">Cleared</button></div>`).join('')+`</div>`;
  ($('#home .tiles')||$('#home')).insertAdjacentHTML($('#home .tiles')?'afterend':'afterbegin',top);
- if(wk&&(S.accounts.length||S.bills.length||num(S.pay))){const left=wk.bills.filter(b=>!b.noncash&&!S.paid[b.key]).reduce((a,b)=>a+b.amt,0);
-  $('#home').insertAdjacentHTML('afterbegin',`<div class="tile thisweek" style="margin:0 0 10px"><div class="l">Left this week (${fmt(wk.start)} - ${fmt(wk.end)})</div><div class="v ${wk.rem<0?'neg':wk.rem<num(S.low)?'warn':'pos'}">${money(wk.rem)}</div><div class="note">after all of this week's bills. ${left>0.005?money(left)+' still to pay.':'Nothing left to pay.'} <button class="b" data-act="seeweek" style="font-size:12px;padding:2px 8px">See the week</button></div></div>`)}
+ if(wk&&(S.accounts.length||S.bills.length||num(S.pay))){const left=wk.bills.filter(b=>!b.noncash&&!S.paid[b.key]).reduce((a,b)=>a+b.amt,0),pl=pulledThisWeek(wk);
+  const v=pl.length?r2(pl.reduce((a,x)=>a+x.left,0)):wk.rem;
+  $('#home').insertAdjacentHTML('afterbegin',`<div class="tile thisweek" style="margin:0 0 10px"><div class="l">Left this week (${fmt(wk.start)} - ${fmt(wk.end)})</div><div class="v ${v<0?'neg':v<num(S.low)?'warn':'pos'}">${money(v)}</div>${pl.map(x=>`<div class="pulled" style="display:flex;justify-content:space-between;gap:10px;font-size:13px;margin:3px 0"><span>${esc(x.name)} <span class="note">${money(x.out)} taken out this week</span></span>${pl.length>1?'<b>'+money(x.left)+'</b>':''}</div>`).join('')}<div class="note">${pl.length?'':S.accounts.some(a=>a.type==='bank')?'All bank accounts. Nothing has been taken out yet this week. ':''}${left>0.005?money(left)+' still to pay.':'Nothing left to pay.'} <button class="b" data-act="seeweek" style="font-size:12px;padding:2px 8px">See the week</button></div></div>`)}
  let h='';
  const cards=S.accounts.filter(a=>a.type==='credit'&&(a.stmtDay||a.dueDay));
  if(cards.length)h+=sect('Card dates','Card dates',`<div class="tw"><table><tr><th>Card</th><th>Statement closes</th><th>Payment due</th><th class=n>Balance</th><th class=n>Minimum</th><th class=n>Suggested to pay in full</th></tr>`+cards.map(a=>{const sd=a.stmtDay?nextDay(+a.stmtDay):null,dd=a.dueDay?nextDay(+a.dueDay):null,wks=sd?Math.max(0,Math.round((sd-t)/6048e5)):0;return `<tr><td>${esc(a.name)}</td><td>${sd?fmt(sd):'-'}</td><td>${dd?fmt(dd):'-'}</td><td class=n>${money(num(a.balance))}</td><td class=n>${num(a.minPay)?money(num(a.minPay)):'-'}</td><td class=n>${money(num(a.balance)+num(a.spend)*wks)}</td></tr>`}).join('')+`</table></div><p class=note>Suggested amount is the balance plus expected weekly spending until the statement closes.</p>`);
