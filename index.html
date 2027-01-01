@@ -588,9 +588,11 @@ const OCC={};
 const balTyped=a=>{if(a&&a.type==='bank')a.balAt=iso(today())};
 const typedToday=o=>!!o&&o.kind!=='goal'&&o.kind!=='charge'&&S.accounts.some(a=>a.id===o.bank&&a.type==='bank'&&a.balAt===iso(today()));
 /* true: already in the balance. false: subtract it. null: cancelled. */
-async function askInBal(list){const L=list.filter(typedToday);if(!L.length)return false;
- const names=[...new Set(L.map(o=>S.accounts.find(a=>a.id===o.bank).name||'bank'))].join(' and ');
- const r=await dialog({title:L.length>1?'Are these already in your bank balance?':'Is this already in your bank balance?',ok:'Yes, already in it',extra:['No, subtract it'],body:`<p>${L.length>3?L.length+' payments, '+money(L.reduce((t,o)=>t+o.amt,0)):L.map(o=>esc(o.name)+' '+money(o.amt)).join('<br>')}</p><p class="note">You entered the ${esc(names)} balance today. Choose Yes if the bank had already taken ${L.length>1?'these':'this'}, so ${L.length>1?'they are':'it is'} not subtracted twice.</p>`});
+async function askInBal(list,subNow){const L=list.filter(typedToday);if(!L.length)return false;
+ const pend=S.pendingOn&&!subNow,many=L.length>1,sum=l=>l.reduce((t,o)=>t+o.amt,0),banks=[...new Set(L.map(o=>o.bank))].map(id=>S.accounts.find(a=>a.id===id));
+ const name=a=>esc(a.name||'Bank account');
+ const result=banks.map(a=>{const now=num(a.balance),after=r2(now-sum(L.filter(o=>o.bank===a.id)));return `<p><b>Yes:</b> ${name(a)} stays at ${money(now)}.<br><b>No:</b> ${pend?`it is held as pending until it clears.`:`${name(a)} goes down to ${money(after)}.`}</p>`}).join('');
+ const r=await dialog({title:many?'Has your bank already taken these?':'Has your bank already taken this?',ok:'Yes, already taken',extra:[pend?'No, still pending':'No, subtract it now'],body:`<p>${L.length>3?L.length+' payments, '+money(sum(L)):L.map(o=>esc(o.name)+' <b>'+money(o.amt)+'</b>').join('<br>')}</p>${result}`});
  return r?r.extra!==0:null}
 function applyPaid(o,auto,inBal){
  const rec={d:iso(today()),amt:o.amt,name:o.name,due:iso(o.d)};if(auto)rec.auto=true;
@@ -661,7 +663,7 @@ async function paydayCheck(wi){
  const a=bs.find(x=>x.id===v.b),amt=r2(num(v.pay)),bal=v.bal===undefined||v.bal===''?null:r2(num(v.bal));
  S.weekPay[wi]=String(amt);
  const took=list.filter((b,i)=>v['o'+i]).map(b=>!b.bank&&a?Object.assign({},b,{bank:a.id}):b);
- const ib=bal===null?await askInBal(took):false;if(ib===null)return;
+ const ib=bal===null?await askInBal(took,true):false;if(ib===null)return;
  took.forEach(b=>{applyPaid(b,false,ib&&typedToday(b));
   const rec=S.paid[b.key],bk=rec&&rec.pend&&S.accounts.find(x=>x.id===rec.pend);if(bk){bk.balance=String(r2(num(bk.balance)-num(rec.pendAmt)));rec.bank=bk.id;rec.bankAmt=rec.pendAmt;delete rec.pend;delete rec.pendAmt}});
  clearWaiting(v);
