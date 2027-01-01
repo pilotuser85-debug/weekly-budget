@@ -680,7 +680,7 @@ async function matchBank(){
   ${vaw.map((x,i)=>`<label style="display:flex;flex-direction:row;gap:8px;align-items:center;margin:6px 0;text-align:left"><input type="checkbox" name="va${i}" ${x.v.date<t?'checked':''} style="width:18px;height:18px;flex:none;margin:0"><span>VA benefits (${fmt(x.v.date)}) ${money(x.v.amt)} is already in this balance</span></label>`).join('')}
   ${waitBoxes()}
   <p id="mbOut" style="font-size:1.1em;font-weight:700"></p>
-  <p class="note">This updates your bank money. The weekly cards stay as they are.</p>`});
+  <p class="note">This updates your bank money. If a weekly card does not match it, you are asked before the card changes.</p>`});
  const o=[...document.querySelectorAll('.ov')].pop(),q=n=>o.querySelector('[name="'+n+'"]');
  const vals=()=>Object.fromEntries([...o.querySelectorAll('[name]')].map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));
  const show=()=>{const v=vals(),el=o.querySelector('#mbOut'),a=banks.find(x=>x.id===v.acct);if(v.bal===''){el.textContent='Enter your balance.';return}
@@ -695,7 +695,36 @@ async function matchBank(){
  vaw.forEach((x,i)=>{if(v['va'+i])(S.vaIn=S.vaIn||{})[x.v.key]=iso(t)});
  if(Math.abs(nv-num(a.balance))>=0.005)S.recon.push({id:uid(),d:iso(t),bank:a.id,old:num(a.balance),nv});
  a.balance=String(nv);balTyped(a);if(nv>num(a.startBal))a.startBal=a.balance;S.matchBank=a.id;
- save();toast((a.name||'Account')+' updated.',undo)}
+ save();toast((a.name||'Account')+' updated.',undo);
+ await offerCardMatch(a)}
+/* After a bank update: say where the next unpaid week would end, and change its card only on a yes. */
+function cardVsBank(used){
+ const t=today(),ws=weekStartOf(t),list=computeWeeksFor(addD(ws,14)),wsI=iso(ws);
+ const cur=list.find(w=>w.wi===wsI);if(!cur)return null;
+ const open=w=>w.bills.filter(b=>!b.noncash&&!S.paid[b.key]);
+ const T=open(cur).length?cur:list.find(w=>w.wi===iso(addD(ws,7)));if(!T)return null;
+ const banks=S.accounts.filter(a=>a.type==='bank'),ids=new Set([used.id]);
+ S.bills.concat(S.accounts.filter(a=>a.type!=='bank')).forEach(b=>{if(b.bank)ids.add(b.bank)});
+ const payers=banks.filter(a=>ids.has(a.id)),have=r2(payers.reduce((s,a)=>s+num(a.balance),0));
+ const floor=S.trackFrom?pd(S.trackFrom):ws;
+ const late=list.filter(w=>w.wi<wsI).flatMap(open).filter(b=>b.kind!=='goal'&&b.kind!=='charge'&&!b.nodate&&b.d>=floor);
+ const due=late.concat(...list.filter(w=>w.wi>=wsI&&w.wi<=T.wi).map(open));
+ const unpaid=r2(due.reduce((s,b)=>s+b.amt,0)),pend=r2(Object.values(S.paid).reduce((s,r)=>s+(ids.has(r.pend)?num(r.pendAmt):0),0));
+ const end=addD(T.start,7);let coming=0;
+ list.filter(w=>w.wi>=wsI&&w.wi<=T.wi).forEach(w=>{const d=payDayIn(w.start);if(w.pay&&d&&d>t&&!(S.depDone&&S.depDone[w.wi])&&!depFor(w.wi,''))coming+=w.pay});
+ list.filter(w=>w.wi<=T.wi).forEach(w=>w.vas.forEach(v=>{if(vaWaiting(v)||(v.date>t&&!vaDone(v.key)))coming+=v.amt}));
+ S.extra.forEach(x=>{if(x.wait&&oneTime(x)){if(x.date&&pd(x.date)<end)coming+=num(x.amount)}else for(let d=addD(t,1);d<end;d=addD(d,1))if(extraHit(x,d,addD(d,1)))coming+=num(x.amount)});
+ coming=r2(coming);
+ const bankEnd=r2(have-unpaid-pend+coming),gap=r2(bankEnd-T.rem);
+ return{T,payers,have,unpaid,pend,coming,bankEnd,gap,start:r2(T.prev+gap)}}
+async function offerCardMatch(a){
+ const m=cardVsBank(a);if(!m||Math.abs(m.gap)<0.005)return;
+ const row=(l,v,b)=>`<div style="display:flex;justify-content:space-between;gap:12px;margin:3px 0;${b?'font-weight:700;border-top:1px solid var(--line,#ccc);padding-top:4px':''}"><span>${l}</span><span>${v}</span></div>`;
+ const r=await dialog({title:'Make the card match your bank?',ok:'Yes, match it',cancel:'No, keep the card',body:`<p>The <b>Week of ${fmt(m.T.start)}</b> card ends at <b>${money(m.T.rem)}</b>. Your bank would end it at <b>${money(m.bankEnd)}</b>.</p>
+  ${row(esc(m.payers.map(x=>x.name||'Bank account').join(' + ')),money(m.have))}${row('Bills not ticked as paid','- '+money(m.unpaid))}${m.pend?row('Payments still pending','- '+money(m.pend)):''}${m.coming?row('Income still to arrive','+ '+money(m.coming)):''}${row('Your bank would end at',money(m.bankEnd),1)}
+  <p class="note">If the bank already took a bill that is not ticked, choose No, tick it on the card, then use Update balances again. Yes changes that card's starting amount to ${money(m.start)}, and later weeks follow. To undo it, tap Adjust week and clear the first box.</p>`});
+ if(!r)return;
+ S.anchors[m.T.wi]=String(m.start);save();toast('Week of '+fmt(m.T.start)+' now ends at '+money(m.bankEnd)+'.',undo)}
 function computeWeeksFor(last){const y=S.year;S.year=Math.max(last.getFullYear(),y);const w=computeWeeks();S.year=y;return w}
 async function adjustWeek(wi){
  const w=W.find(x=>x.wi===wi);if(!w)return;
@@ -1427,7 +1456,7 @@ const HELP=[
 ['Do a payday check-in',['On Home, tap Payday check-in.','Enter the pay that arrived and choose the account it went to.','Enter the balance your bank shows now. If you leave it blank, the pay is added to the balance the app has.','Tick any bills the bank has already taken.','Tap Save check-in.']],
 ['Mark a bill paid',['Tick the box beside the bill on Home or Weekly. The bank, card or loan balance updates.','Untick the box to put the money back.','If you do not want the bank balance lowered until the payment clears, open Settings, Balances and bills and turn off "Lower my bank balance as soon as I check a bill". Then tap Cleared when it goes through.','If you typed your bank balance today, the app asks whether it already includes this payment. Choose Yes so it is not subtracted twice.']],
 ['Record money you spent',['Tap the + button and choose "I spent money". The button is also on the Balances page.','Enter the amount, pick a category and the account it came from, then confirm.','Use this for groceries, fuel, cash and anything else that is not one of your bills.']],
-['Fix a wrong balance',['Tap Update balances on the Weekly or Balances page.','Choose the account and type the balance your bank shows right now. Weekly cards do not change.','For credit cards and loans, tap "Cards and loans" in that box.','Tap Save.']],
+['Fix a wrong balance',['Tap Update balances on the Weekly or Balances page.','Choose the account and type the balance your bank shows right now.','If the next week with unpaid bills does not match your bank, you are asked "Make the card match your bank?". Nothing on the card changes unless you choose Yes.','For credit cards and loans, tap "Cards and loans" in that box.','Tap Save.']],
 ['Add extra money, like a gift or refund',['On the Weekly page, tap Adjust week on the week it arrives.','Enter a label and the amount under Add extra income.','On this week, tap Change beside it to say whether it is already in your bank balance.']],
 ['Change the pay for one week',['On the Weekly page, tap Adjust week.','Type the amount in "Pay for this week only".','For a raise that stays, use Menu, Settings, Pay and VA, Pay changes.']],
 ['Change the VA payment for one month',['It is added on the 1st. If that is a weekend or holiday, it lands the business day before. You can change this rule under Settings, Pay and VA.','For one month only, tap Change beside VA benefits on that week. Enter 0 to skip that month.','On the payment date the app asks if it arrived. Add it to an account, or say it is already in your balance. Until then, Add to bank stays on that week.']]]],
