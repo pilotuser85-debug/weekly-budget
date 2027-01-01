@@ -110,6 +110,7 @@ nav .sh{display:none}@media(max-width:700px),(max-width:1000px) and (pointer:coa
 #rep{display:none}
 body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.dragover{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 10%,transparent)}.wk.dragover::after{content:attr(data-drop);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:13px;white-space:nowrap;z-index:5;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .debtOv .tw table{width:100%}
+@media(max-width:640px){#manage .tw td.pf{width:100%}#manage .tw td.pf select{font-size:15px;min-height:40px}#manage #spForm label.pf{grid-column:1/-1}}
 @media print{body.rep>*:not(#rep):not(style){display:none!important}body.rep #rep{display:block;color:#000;background:#fff;font-size:12px}#rep h1{font-size:20px;margin:0 0 6px}#rep h2{font-size:14px;margin:14px 0 4px}#rep table{width:100%;border-collapse:collapse}#rep th,#rep td{border-bottom:1px solid #bbb;padding:3px 6px;text-align:left}#rep .n{text-align:right}#rep .rs{margin:4px 0}}
 @media print{.mcal{min-width:0}.mvw{overflow:visible}#gs,#menuBtn,#menuPop{display:none!important}header,.noprint,.form,.months,.adj,.mv{display:none!important}body{background:#fff;color:#000}main{padding:0}.weeks{grid-template-columns:repeat(2,1fr)}.sec{display:none}#weeks{display:block}.wk{break-inside:avoid;color:#000}}
 .bn>span:first-child{display:block;padding-left:3.7em;text-indent:-3.7em}.dy{display:inline-block;width:3.4em;white-space:nowrap;text-indent:0;font-weight:600}
@@ -246,7 +247,7 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
  <p class="muted">Each goal is set aside every week as a line in the weekly cards and stops once the target is reached. Tick it as paid to count it toward progress.</p></div></details>
 <details class="sd" data-t="Spending log"><summary>Spending log</summary><div class="sdb">
  <p class="note">Log everyday spending (groceries, fuel, and so on). Entries count against the week they fall in and against category limits.</p>
- <div class="form" id="spForm"><label>Date<input name="date" type="date"></label><label>Amount<input name="amount" type="number" step="0.01"></label><label>Category<select name="cat" id="spCat"></select></label><label>Paid from<select name="bank" id="spBank"></select></label><label>Repeats<select name="freq"><option value="none">One time</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option></select></label><label>Note<input name="note"></label><button class="b p" id="addSp">Add</button></div>
+ <div class="form" id="spForm"><label>Date<input name="date" type="date"></label><label>Amount<input name="amount" type="number" step="0.01"></label><label>Category<select name="cat" id="spCat"></select></label><label class="pf">Paid from<select name="bank" id="spBank"></select></label><label>Repeats<select name="freq"><option value="none">One time</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option></select></label><label>Note<input name="note"></label><button class="b p" id="addSp">Add</button></div>
  <div id="spTable" class="tw"></div></div></details>
  <details class="sd" data-t="Bulk edit"><summary>Bulk edit</summary><div class="sdb"><button class="b" id="bulkBtn">Change many bills or accounts at once</button> <button class="b" id="copyBtn">Copy a month</button> <button class="b" id="raiseBtn">Record a pay raise</button></div></details>
 </section>
@@ -292,10 +293,11 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
  <details class="sd" data-t="Reminders"><summary>Reminders</summary><div class="sdb">
  <div class="form"><label>Remind me about bills due within (days)<input data-s="remindDays" type="number" min="0" max="30" style="width:90px"></label>
   <label class="ck"><input type="checkbox" data-s="notify"> Notify me about bills (Windows: a notification at 8 each morning while the app is running, so turn on Keep running in the tray under Settings, App. Also once when you open the app after 8. Android: every morning at 8 when a bill is due today or tomorrow)</label></div></div></details>
- <details class="sd" data-t="Password"><summary>Password</summary><div class="sdb">
- <div class="form"><span id="lockStat" class="muted"></span><button class="b" id="pwSet"></button><button class="b" id="pwOff">Remove password</button>
+ <details class="sd" data-t="Password"><summary data-find="password lock open security">Password to open the app</summary><div class="sdb">
+ <label class="ck" style="display:flex;flex-direction:row;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="pwOn" style="width:20px;height:20px;flex:none;margin:0"> Require a password when opening the app</label>
+ <div class="form"><span id="lockStat" class="muted"></span><button class="b" id="pwSet">Change password</button>
   <label>Lock after idle<select data-s="lockMin" data-num><option value="0">Never</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label></div>
- <p class="muted">A password encrypts your data on this PC, including automatic backups. If you forget it, the data cannot be recovered.</p></div></details>
+ <p class="muted">A password encrypts your data on this device, including automatic backups. If you forget it, the data cannot be recovered.</p></div></details>
  <details class="sd col" data-t="Limits"><summary data-find="budget monthly caps spending limits">Spending limits</summary><div class="sdb">
  <p class="note">Monthly spending limits by category. Bills, debt payments and logged spending count toward each limit. Leave blank for no limit.</p>
  <div class="form" id="capGrid"></div></div></details>
@@ -429,14 +431,16 @@ const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth()
 function toast(m,act){document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=m;if(act){const b=document.createElement('button');b.textContent='Undo';b.style.marginLeft='10px';b.onclick=()=>{act();d.remove()};d.append(b)}document.body.append(d);setTimeout(()=>d.remove(),act?10000:2600)}
 
 /* ---------- dialogs ---------- */
-function dialog({title,body,ok='Save',cancel='Cancel',extra=[]}){return new Promise(res=>{
+/* lets people check what they typed in any password box */
+function showPwBox(o){const f=[...o.querySelectorAll('input[type=password]')];if(!f.length)return;const l=document.createElement('label');l.className='ck showPw';l.style.cssText='display:flex;flex-direction:row;gap:8px;align-items:center;margin:8px 0';l.innerHTML='<input type="checkbox" style="width:20px;height:20px;flex:none;margin:0"> Show password';l.firstChild.onchange=e=>f.forEach(x=>x.type=e.target.checked?'text':'password');o.querySelector('.mb').append(l)}
+function dialog({title,body,ok='Save',cancel='Cancel',extra=[],check}){return new Promise(res=>{
  const o=document.createElement('div');o.className='ov';o.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){const ok=o.querySelector('[data-ok]');if(ok)ok.click()}});
  o.innerHTML=`<div class="md" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="mb">${body}</div><div class="mf">${extra.map((x,i)=>`<button class="b" data-x="${i}">${esc(x)}</button>`).join('')}<span style="flex:1"></span>${cancel?'<button class="b" data-c>'+esc(cancel)+'</button>':''}<button class="b p" data-ok>${esc(ok)}</button></div></div>`;
- document.body.append(o);
+ document.body.append(o);showPwBox(o);
  const vals=()=>Object.fromEntries([...o.querySelectorAll('[name]')].map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));
  const done=v=>{document.removeEventListener('keydown',kd);o.remove();res(v)};
  const kd=e=>{if(e.key==='Escape')done(null)};document.addEventListener('keydown',kd);
- o.querySelector('[data-ok]').onclick=()=>done({ok:true,v:vals()});
+ o.querySelector('[data-ok]').onclick=async()=>{const v=vals(),bad=check?await check(v):'';if(bad){let m=o.querySelector('.dlgErr');if(!m){m=document.createElement('p');m.className='neg dlgErr';m.setAttribute('role','alert');o.querySelector('.mb').append(m)}m.textContent=bad;return}done({ok:true,v})};
  const c=o.querySelector('[data-c]');if(c)c.onclick=()=>done(null);
  o.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>done({extra:+b.dataset.x,v:vals()}));
  const f=o.querySelector('input');if(f)f.focus();
@@ -635,7 +639,7 @@ function applyPaid(o,auto,inBal,inCard){
  const since=a&&(a.balAt||S.trackFrom),counted=!!a&&(o.kind==='charge'?o.src[0]==='s'&&!!inCard:!!inCard||(!!since&&iso(o.d)<since));
  if(counted){rec.red=0;rec.acct=a.id}
  else if(a){const bal=num(a.balance);
-  if(o.kind==='charge'){a.balance=String(r2(bal+o.amt));rec.red=-o.amt;rec.acct=a.id}
+  if(o.kind==='charge'){if(String(a.balance??'').trim()==='')rec.blank=1;a.balance=String(r2(bal+o.amt));rec.red=-o.amt;rec.acct=a.id}
   else{const red=payDown(a,bal,o.amt);a.balance=String(r2(bal-red));rec.red=r2(red);rec.acct=a.id;if(a.type==='loan'&&num(a.balance)<=0.005)a.paidOff=iso(o.d)}}
  if(o.bank&&o.kind!=='charge'&&o.kind!=='goal'){const bk=S.accounts.find(x=>x.id===o.bank&&x.type==='bank');if(bk){if(inBal){rec.inBank=bk.id;rec.inAmt=o.amt}else if(S.pendingOn){rec.pend=bk.id;rec.pendAmt=o.amt}else{bk.balance=String(r2(num(bk.balance)-o.amt));rec.bank=bk.id;rec.bankAmt=o.amt}}}
  if(o.adj||(S.okAmt||{})[o.key])rec.conf=1;
@@ -650,7 +654,7 @@ async function confPaid(key){
 function togglePaid(key,on,inBal,inCard,quiet){
  const o=OCC[key],kept=[];
  if(on){if(!o)return;applyPaid(o,false,inBal,inCard)}
- else{const r=S.paid[key];if(r){if(r.acct&&r.red){const a=S.accounts.find(x=>x.id===r.acct);if(a){if(typedSince(a,r))kept.push(a.name);else{a.balance=String(r2(num(a.balance)+r.red));if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}}}
+ else{const r=S.paid[key];if(r){if(r.acct&&r.red){const a=S.accounts.find(x=>x.id===r.acct);if(a){if(typedSince(a,r))kept.push(a.name);else{a.balance=String(r2(num(a.balance)+r.red));if(r.blank&&num(a.balance)<=0.005)a.balance='';if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}}}
   if(r.bank){const bk=S.accounts.find(x=>x.id===r.bank);if(bk){if(typedSince(bk,r))kept.push(bk.name);else bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}}}delete S.paid[key]}
  save();
  if(kept.length&&!quiet)setTimeout(()=>keptNote(kept),0);
@@ -829,18 +833,16 @@ async function showHist(arr,id){const x=S[arr].find(i=>i.id===id);if(!x)return;c
  const r=await dialog({title:'Amount history: '+(x.name||''),body:`<p>Original amount: <b>${money(num(x[f]))}</b></p>${rows.map((c,i)=>`<label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text)"><input type=checkbox name="rm${i}"> From ${c.date}: ${money(num(c.amount))} (tick to remove)</label>`).join('')||'<p class=muted>No pay changes yet. Add one when you get a raise.</p>'}`,ok:'Apply'});
  if(!r)return;x.chg=rows.filter((c,i)=>!r.v['rm'+i]);save()}
 async function setPassword(){const changing=!!lock.key;
- const r=await dialog({title:changing?'Change password':'Set app password',body:`<p class=note>Your data will be encrypted on this PC and in automatic backups. If you forget the password it cannot be recovered, so keep a copy somewhere safe.</p>${changing?'<label>Current password<input name=old type=password></label>':''}<label>New password (8 or more characters)<input name=p1 type=password></label><label>Confirm new password<input name=p2 type=password></label>`,ok:'Save password'});
+ const r=await dialog({title:changing?'Change password':'Set app password',body:`<p class=note>You will need it every time you open the app. Your data is encrypted on this device and in automatic backups. If you forget the password it cannot be recovered, so keep a copy somewhere safe.</p>${changing?'<label>Current password<input name=old type=password></label>':''}<label>New password (8 or more characters)<input name=p1 type=password></label><label>Confirm new password<input name=p2 type=password></label>`,ok:'Save password',
+  check:async v=>changing&&!(await verifyPw(v.old))?'Current password is wrong.':v.p1.length<8?'Use at least 8 characters. No password has been saved yet.':v.p1!==v.p2?'The two passwords do not match. No password has been saved yet.':''});
  if(!r)return;const v=r.v;
- if(changing&&!(await verifyPw(v.old))){toast('Current password is wrong.');return}
- if(v.p1.length<8){toast('Use at least 8 characters.');return}
- if(v.p1!==v.p2){toast('Passwords do not match.');return}
  const salt=crypto.getRandomValues(new Uint8Array(16));lock.key=await deriveKey(v.p1,salt);lock.salt=salt;persist();await pq;fstore.set(await Promise.all(fstore.get().map(async c=>isLockedCopy(c.data)?c:{...c,data:await encryptState(c.data)})));render();armIdle();toast('Password set. Your data is now encrypted.')}
 async function verifyPw(pw){await pq;try{const env=JSON.parse(store.get());await decryptWith(await deriveKey(pw,unb64(env.salt)),env);return true}catch(e){return false}}
-async function removePassword(){const r=await dialog({title:'Remove password',body:'<p>Your data will be stored without encryption.</p><label>Current password<input name=old type=password></label>',ok:'Remove password'});if(!r)return;
- if(!(await verifyPw(r.v.old))){toast('Current password is wrong.');return}lock.key=null;persist();render();toast('Password removed.')}
+async function removePassword(){const r=await dialog({title:'Remove password',body:'<p>The app will open without a password, and your data will be stored without encryption.</p><label>Current password<input name=old type=password></label>',ok:'Remove password',check:async v=>await verifyPw(v.old)?'':'Current password is wrong.'});if(!r)return;
+ lock.key=null;persist();render();toast('Password removed.')}
 function unlockFlow(env){locked=true;return new Promise(res=>{
  const o=document.createElement('div');o.id='lockScr';o.innerHTML=`<div class="md"><h3>Weekly Budget is locked</h3><div class="mb"><label>Password<input id="lkPw" type="password" autocomplete="current-password"></label><p id="lkErr" class="neg"></p></div><div class="mf"><button class="b" id="lkReset" style="color:var(--neg)">Forgot password</button><span style="flex:1"></span><button class="b p" id="lkGo">Unlock</button></div></div>`;
- document.body.append(o);const pw=o.querySelector('#lkPw');pw.focus();
+ document.body.append(o);showPwBox(o);const pw=o.querySelector('#lkPw');pw.focus();
  const go=async()=>{try{const salt=unb64(env.salt),key=await deriveKey(pw.value,salt);const text=await decryptWith(key,env);S=normalize(JSON.parse(text));lock.key=key;lock.salt=salt;locked=false;o.remove();res(true)}catch(e){o.querySelector('#lkErr').textContent='Wrong password. Try again.';pw.select()}};
  o.querySelector('#lkGo').onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};
  o.querySelector('#lkReset').onclick=async()=>{if(await confirmBox('The only option if you forgot the password is to erase all data and start over. Erase everything?','Erase everything')){fstore.set([]);S=normalize({});lock.key=null;locked=false;store.set(JSON.stringify(S));o.remove();res(true)}};
@@ -850,7 +852,7 @@ function armIdle(){clearTimeout(idleT);if(lock.key&&num(S.lockMin)>0)idleT=setTi
 ['mousemove','keydown','click','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(lock.key)armIdle()},{passive:true}));
 async function lockNow(){if(!lock.key||locked)return;await pq;let env;try{env=JSON.parse(store.get())}catch(e){return}if(!env||!env.enc)return;
  document.querySelectorAll('.ov').forEach(e=>e.remove());lock.key=null;S=normalize({});undoSt=[];redoSt=[];
- const p=unlockFlow(env);render();await p;initForms();lastSnap=JSON.stringify(S);render();armIdle()}
+ const p=unlockFlow(env);render();await p;initForms();lastSnap=JSON.stringify(S);render();armIdle();applyPendingPaid()}
 
 /* ---------- render ---------- */
 let W=[];
@@ -878,7 +880,7 @@ function render(){
  document.querySelectorAll('.bankSel').forEach(sel=>{const v=sel.value;sel.innerHTML=bankOpts('');sel.value=v});
  document.querySelectorAll('.billSel').forEach(sel=>{const v=sel.value;sel.innerHTML=billOpts('');sel.value=v});
  $('#undoBtn').disabled=!undoSt.length;$('#redoBtn').disabled=!redoSt.length;$('#lockBtn').style.display=lock.key?'':'none';
- $('#lockStat').textContent=lock.key?'Password protection is on.':'Password protection is off.';$('#pwSet').textContent=lock.key?'Change password':'Set password';$('#pwOff').style.display=lock.key?'':'none';
+ $('#lockStat').textContent=lock.key?'Password protection is on.':'Password protection is off.';$('#pwOn').checked=!!lock.key;$('#pwSet').style.display=lock.key?'':'none';
  stackify();
 }
 function renderHome(){
@@ -960,7 +962,7 @@ async function stopPending(){
  off();toast(money(took)+' taken off. Checked items now lower the balance right away.',undo)}
 /* Spending dated today or earlier has already happened: record it as paid. */
 function unSpend(id){let had=false;const kept=new Map();Object.keys(S.paid).filter(k=>k.startsWith('s'+id+'|')).forEach(k=>{const r=S.paid[k],bk=r.bank&&S.accounts.find(z=>z.id===r.bank),cc=r.acct&&S.accounts.find(z=>z.id===r.acct);if(bk){if(typedSince(bk,r))kept.set(bk.id,bk.name);else bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}
-  if(cc){if(!r.red)kept.set(cc.id,null);else if(typedSince(cc,r))kept.set(cc.id,cc.name);else cc.balance=String(r2(num(cc.balance)+r.red))}delete S.paid[k];had=true});return had&&{kept}}
+  if(cc){if(!r.red)kept.set(cc.id,null);else if(typedSince(cc,r))kept.set(cc.id,cc.name);else{cc.balance=String(r2(num(cc.balance)+r.red));if(r.blank&&num(cc.balance)<=0.005)cc.balance=''}}delete S.paid[k];had=true});return had&&{kept}}
 const keptNames=kept=>[...kept.values()].filter(Boolean);
 function paySpend(x,kept){if((x.freq||'none')!=='none'||x.unlisted||!x.date||x.date>iso(today())||x.date<iso(weekStartOf(pd(S.startDate||iso(today())))))return null;const d=pd(x.date),o=occurrences(d,addD(d,1)).find(z=>z.src==='s'+x.id);if(!o)return null;applyPaid(o,false,!!kept&&kept.has(o.bank),!!kept&&kept.has(o.acct));return S.paid[o.key]}
 const spendAccts=()=>S.accounts.filter(a=>a.type==='bank'||a.type==='credit');
@@ -972,12 +974,12 @@ async function askHasSpend(a,amt){const card=a.type==='credit',now=num(a.balance
  const r=await dialog({title:'Does your '+(card?'card':'bank')+' balance already include this purchase?',ok:'Yes, already included',extra:[card?'No, add it':'No, subtract it'],body:`<p><b>Yes:</b> ${esc(acctLabel(a))} stays at ${money(now)}.<br><b>No:</b> it ${card?'goes up':'goes down'} to ${money(after)}.</p>`});
  return r?r.extra!==0:null}
 async function recordSpend(v,taken){v.id=uid();let has=false;const a=S.accounts.find(z=>z.id===v.bank);
- if(a&&a.type==='credit'&&(v.freq||'none')==='none'&&v.date<=iso(today())&&a.balAt&&a.balAt>=v.date){has=await askHasSpend(a,num(v.amount));if(has===null){toast('Nothing changed.');return false}}
+ if(a&&a.type==='credit'&&(v.freq||'none')==='none'&&v.date<=iso(today())&&String(a.balance??'').trim()!==''&&a.balAt&&a.balAt>=v.date){has=await askHasSpend(a,num(v.amount));if(has===null){toast('Nothing changed.');return false}}
  S.spendLog.push(v);const r=paySpend(v,has?new Map([[a.id,null]]):null);if(taken&&r&&r.pend){const b=S.accounts.find(z=>z.id===r.pend);if(b){b.balance=String(r2(num(b.balance)-num(r.pendAmt)));r.bank=b.id;r.bankAmt=r.pendAmt;delete r.pend;delete r.pendAmt}}save();const bk=r&&S.accounts.find(z=>z.id===(r.bank||r.pend)),cc=r&&S.accounts.find(z=>z.id===r.acct);
  toast(cc?(r.red?'Spending added to '+cc.name+'.':'Spending added. '+cc.name+' stays at '+money(num(cc.balance))+'.'):!bk?'Spending added.':r.pend?'Spending added. It waits on Home until you tap Cleared.':'Spending added and taken off '+bk.name+'.',undo);return true}
 /* change which account a logged purchase came out of */
 async function setSpendAcct(x,id){const a=S.accounts.find(z=>z.id===id),first=!x.bank;let has=false;
- if(a&&(x.freq||'none')==='none'&&x.date<=iso(today())&&(first||(a.type==='credit'&&a.balAt&&a.balAt>=x.date))){has=await askHasSpend(a,num(x.amount));if(has===null)return render()}
+ if(a&&(x.freq||'none')==='none'&&x.date<=iso(today())&&String(a.balance??'').trim()!==''&&(first||(a.type==='credit'&&a.balAt&&a.balAt>=x.date))){has=await askHasSpend(a,num(x.amount));if(has===null)return render()}
  const u=unSpend(x.id);x.bank=id;const kept=u?u.kept:new Map();if(has)kept.set(id,null);const r=paySpend(x,kept);
  /* already in the bank figure: note the account without taking it out again */
  if(has&&r&&a.type==='bank'){delete r.inBank;delete r.inAmt}
@@ -1199,7 +1201,7 @@ $('#moreBtn').onclick=e=>{const o=e.currentTarget.parentElement.classList.toggle
 $('#vWeeks').onclick=()=>{S.view='weeks';save()};$('#vMonth').onclick=()=>{S.view='month';save()};
 $('#payJump').onclick=payJump;$('#matchBtn').onclick=matchBank;
 $('#todayBtn').onclick=()=>{if(!goToday(true))return;save();setTimeout(()=>{const c=document.querySelector('#weeks .wk.cur')||document.querySelector('.wk.cur');if(!c){toast('This week is not in the list.');return}c.scrollIntoView({block:'center',behavior:'smooth'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');setTimeout(()=>c.classList.remove('flash'),1800)},80)};
-$('#pwSet').onclick=setPassword;$('#pwOff').onclick=removePassword;
+$('#pwSet').onclick=setPassword;$('#pwOn').onchange=async e=>{if(e.target.checked)await setPassword();else await removePassword();e.target.checked=!!lock.key};
 const perYear=a=>a.freq==='weekly'?52:a.freq==='biweekly'?26:12,stepDays=a=>a.freq==='weekly'?7:a.freq==='biweekly'?14:0;
 const daysBetween=(x,y)=>Math.round((y-x)/864e5);
 /* interest rate per payment period that makes the contract schedule pay off the original amount */
@@ -1324,7 +1326,7 @@ function renderMisc(){
  $('#capGrid').innerHTML=CATS.map(c=>`<label>${c}<input class="capIn" data-c="${c}" type="number" step="1" value="${S.caps[c]||''}"></label>`).join('');
  $('#spCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
  {const e=$('#spBank'),had=e.options.length>1,v=e.value;e.innerHTML=spendOpts(had&&(!v||spendAccts().some(a=>a.id===v))?v:spendDef())}
- $('#spTable').innerHTML=S.spendLog.length?`<table><tr><th>Date</th><th class=n>Amount</th><th>Paid from</th><th>Category</th><th>Repeats</th><th>Note</th><th></th></tr>`+S.spendLog.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,100).map(x=>x.unlisted?`<tr><td>${fmt(pd(x.date))}</td><td class=n>${money(num(x.amount))}</td><td>${esc((S.accounts.find(a=>a.id===x.bank)||{}).name||'Bank account')}</td><td>Taken from bank</td><td>One time</td><td>${esc(x.note||'')}</td><td>${delBtn('spendLog',x.id)}</td></tr>`:`<tr><td>${inp('spendLog',x.id,'date','date',x.date,140)}</td><td class=n>${inp('spendLog',x.id,'amount','number',x.amount,100)}</td><td><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=bank aria-label="Paid from">${spendOpts(x.bank||'')}</select></td><td>${catSel('spendLog',x.id,x.cat)}</td><td><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=freq>${[['none','One time'],['weekly','Every week'],['biweekly','Every 2 weeks'],['monthly','Monthly']].map(([v,l])=>`<option value=${v} ${(x.freq||'none')===v?'selected':''}>${l}</option>`).join('')}</select></td><td>${inp('spendLog',x.id,'note','text',x.note||'',200)}</td><td>${delBtn('spendLog',x.id)}</td></tr>`).join('')+'</table>':'<p class="muted">No spending logged yet. Use Quick add to record a purchase and it lands in its week.</p>';
+ $('#spTable').innerHTML=S.spendLog.length?`<table><tr><th>Date</th><th class=n>Amount</th><th>Paid from</th><th>Category</th><th>Repeats</th><th>Note</th><th></th></tr>`+S.spendLog.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,100).map(x=>x.unlisted?`<tr><td>${fmt(pd(x.date))}</td><td class=n>${money(num(x.amount))}</td><td>${esc((S.accounts.find(a=>a.id===x.bank)||{}).name||'Bank account')}</td><td>Taken from bank</td><td>One time</td><td>${esc(x.note||'')}</td><td>${delBtn('spendLog',x.id)}</td></tr>`:`<tr><td>${inp('spendLog',x.id,'date','date',x.date,140)}</td><td class=n>${inp('spendLog',x.id,'amount','number',x.amount,100)}</td><td class=pf><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=bank aria-label="Paid from">${spendOpts(x.bank||'')}</select></td><td>${catSel('spendLog',x.id,x.cat)}</td><td><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=freq>${[['none','One time'],['weekly','Every week'],['biweekly','Every 2 weeks'],['monthly','Monthly']].map(([v,l])=>`<option value=${v} ${(x.freq||'none')===v?'selected':''}>${l}</option>`).join('')}</select></td><td>${inp('spendLog',x.id,'note','text',x.note||'',200)}</td><td>${delBtn('spendLog',x.id)}</td></tr>`).join('')+'</table>':'<p class="muted">No spending logged yet. Use Quick add to record a purchase and it lands in its week.</p>';
  $('#pdfBtn').style.display=window.api&&window.api.savePdf?'':'none'}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='plan')planner(0,'aval');else if(a==='updbal')updateBalances(b.dataset.t);else if(a==='recon')matchBank();else if(a==='spent')spendDialog();else if(a==='checkin')paydayCheck(iso(weekStartOf(today())));else if(a==='unskip'){delete (S.skipped||{})[b.dataset.k];save();toast('Bill put back.',undo)}else if(a==='whatif')whatIf();else if(a==='sink')sinking();else if(a==='unmark'){if(await confirmBox('Unmark this payment and restore balances?'))togglePaid(b.dataset.key,false)}else if(a==='qa')quickAdd(b.dataset.d);else if(a==='vaed')editVA(b.dataset.k);else if(a==='vaask')vaAsk(b.dataset.k)});
@@ -1555,7 +1557,7 @@ const HELP=[
 ['Phone, safety and updates',[
 ['Keep the phone and PC the same',['On the PC, install Google Drive for desktop.','Open Menu, Settings, Backup and sync, Sync between devices. Choose a sync password and save it, then pick a folder inside Google Drive.','On the phone, open the same place, enter the same password, then tap "Use existing sync file" and pick it.','If you forget the sync password, the file cannot be opened.']],
 ['Back up and restore',['The PC app saves a backup when you close it. Menu, Back up now saves one right away.','Under Settings, Backup and sync you can export a backup file or restore one.','Menu, Undo reverses your last change.']],
-['Lock the app with a password',['Open Settings, App, Password.','If you forget the password, your data cannot be recovered, so write it down somewhere safe.','On a phone you can also require your fingerprint or screen lock under Settings, App, This phone.']],
+['Lock the app with a password',['Open Settings, App, and tick Require a password when opening the app.','Use 8 or more characters and type it the same way twice. Tick Show password to check what you typed.','The app asks again when you reopen it from the Windows tray, or return to it on a phone after more than a minute.','If you forget the password, your data cannot be recovered, so write it down somewhere safe.','On a phone you can also require your fingerprint or screen lock under Settings, App, This phone.']],
 ['Get the newest version',['Both apps check for updates on their own.','To check now, open Menu, Settings, App and tap "Check for updates".','PC: the update installs when you fully close the app, or tap "Restart and install".','Phone: tap "Download and install" and confirm.']],
 ['Get reminded about bills',['Open Settings, Reminders.','Turn on bill notifications and choose how many days ahead to be reminded.','On a PC, also turn on "Keep running in the tray" under Settings, App.']]]],
 ['Make it yours',[
@@ -1806,8 +1808,12 @@ function phoneBackup(force){try{if(!(window.AndroidBridge&&AndroidBridge.autoBac
 function pushWidget(){try{if(!(window.AndroidBridge&&AndroidBridge.setWidget)||locked)return;const t=today(),cw=W.find(w=>w.wi===iso(weekStartOf(t)));
  const l=occurrences(t,addD(t,21)).filter(o=>!S.paid[o.key]&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&!o.noncash).slice(0,3).map(o=>({n:o.name,a:money(o.amt),d:fmt(o.d)}));
  AndroidBridge.setWidget(JSON.stringify({wk:cw?'Week of '+fmt(cw.start):'This week',rem:cw?money(cw.rem):'',neg:cw?cw.rem<0:false,bills:l}))}catch(e){}}
-async function applyPendingPaid(){try{if(!(window.AndroidBridge&&AndroidBridge.takePaid))return;const ks=JSON.parse(AndroidBridge.takePaid()||'[]');if(!ks.length)return;const t=today();occurrences(addD(t,-5),addD(t,40)).forEach(o=>{OCC[o.key]=o});const L=ks.map(k=>OCC[k]).filter(o=>o&&!S.paid[o.key]);const ib=await askInBal(L);if(ib===null)return;const ic=await askInCard(L);if(!ic)return;let n=0;L.forEach(o=>{if(!S.paid[o.key]){applyPaid(o,false,ib&&typedToday(o),ic.has(o.key));n++}});if(n){save();toast(n+' bill'+(n>1?'s':'')+' marked paid from the notification.')}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyPendingPaid()});
+async function applyPendingPaid(){try{if(locked||!(window.AndroidBridge&&AndroidBridge.takePaid))return;const ks=JSON.parse(AndroidBridge.takePaid()||'[]');if(!ks.length)return;const t=today();occurrences(addD(t,-5),addD(t,40)).forEach(o=>{OCC[o.key]=o});const L=ks.map(k=>OCC[k]).filter(o=>o&&!S.paid[o.key]);const ib=await askInBal(L);if(ib===null)return;const ic=await askInCard(L);if(!ic)return;let n=0;L.forEach(o=>{if(!S.paid[o.key]){applyPaid(o,false,ib&&typedToday(o),ic.has(o.key));n++}});if(n){save();toast(n+' bill'+(n>1?'s':'')+' marked paid from the notification.')}}catch(e){}}
+let awayAt=0;
+/* a phone keeps the app running in the background, so ask again after a minute away. Choosing a file does not count. */
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('input[type=file],#syncPick button,#exp,#menuBackup'))window.__pickAt=Date.now()},true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'){awayAt=Date.now();return}
+ const left=awayAt;awayAt=0;if(window.AndroidBridge&&lock.key&&!locked&&left&&Date.now()-left>60000&&!(window.__pickAt&&left-window.__pickAt<5000)){lockNow();return}applyPendingPaid()});
 /* Pay Tracker link: pulls each week's net pay from the Pay Tracker app and fills in that week's pay. A pay amount you typed in yourself is never overwritten. */
 async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
 var TPRAW='';

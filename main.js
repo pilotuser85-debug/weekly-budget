@@ -41,7 +41,7 @@ function create(){
   keepBounds();
   if(closing)return;
   const c=loadCfg();
-  if(c.closeToTray&&!quitting){e.preventDefault();if(c.autoBackup)try{await doBackup()}catch(x){}win.hide();return}
+  if(c.closeToTray&&!quitting){e.preventDefault();if(c.autoBackup)try{await doBackup()}catch(x){}win.hide();win.webContents.executeJavaScript('lockNow()').catch(()=>{});return}
   closing=true;
   if(c.autoBackup){e.preventDefault();try{await doBackup()}catch(x){}}
   win.destroy();
