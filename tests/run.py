@@ -135,6 +135,22 @@ with sync_playwright() as p:
     J(pg,"()=>togglePaid(k,false)")
     check('unticking after an adjustment restores the balance',J(pg,"()=>T.acct('m').balance"),'100000');ctx.close()
 
+    import sys; sys.path.insert(0,str(ROOT/'tests')); from mkstmt import make
+    pdf=make('/tmp/mort_test.pdf')
+    ctx,pg=fresh(b)
+    check('only a mortgage has escrow',J(pg,"()=>[escrowOf({type:'loan',name:'Car',mortgage:'no',escrow:'150'}),escrowOf({type:'loan',name:'Affirm Home Depot'}),isMortgage({type:'loan',name:'Home Mortgage'})]"),[0,0,True])
+    J(pg,"()=>{S.accounts.push({id:'m',type:'loan',name:'Mortgage',balance:'100000',apr:'6',payment:'900',escrow:'150',dueDay:'5',bank:'chk',freq:'monthly'});save();showSec('debt');document.querySelectorAll('#debt details').forEach(d=>d.open=true)}")
+    press(pg,'#debt [data-act=pastpay]');pg.fill('.ov input[name=date]','2026-11-05');pg.fill('.ov input[name=int]','500');press(pg,'.ov [data-x]')
+    check('save and add next month moves the date on',J(pg,"()=>document.querySelector('.ov input[name=date]').value"),'2026-12-05')
+    pg.fill('.ov input[name=int]','498');press(pg,'.ov [data-ok]')
+    check('2026 payments show without changing balances',J(pg,"()=>[loanMonths(T.acct('m'),'2026').map(m=>[m.key,m.i,m.e]),T.acct('m').balance,...T.bal()]"),[[['2026-11',500,150],['2026-12',498,150]],'100000','500','1500'])
+    J(pg,"()=>{showSec('debt');document.querySelectorAll('#debt details').forEach(d=>d.open=true)}")
+    with pg.expect_file_chooser() as fc: pg.click('#debt [data-act=mstmt]')
+    fc.value.set_files(pdf);pg.wait_for_selector('.ov input[name=bal]',timeout=20000)
+    check('the statement is read',J(pg,"()=>['date','amt','int','esc','bal','apr'].map(n=>document.querySelector('.ov [name='+n+']').value)"),['2026-12-01','900.00' if False else '900','497.51','150.00','99251.37','6.000'])
+    press(pg,'.ov [data-ok]')
+    check('the statement updates the month and balance',J(pg,"()=>[loanMonths(T.acct('m'),'2026').find(m=>m.key==='2026-12').i,T.acct('m').balance,S.loanHist.length]"),[497.51,'99251.37',2]);ctx.close()
+
     ctx,pg=fresh(b)
     J(pg,"()=>{showSec('settings')}");press(pg,'#setList [data-g="App"]');press(pg,'#pwOn')
     pg.fill('.ov input[name=p1]','short');pg.fill('.ov input[name=p2]','short');press(pg,'.ov [data-ok]')
