@@ -115,6 +115,15 @@ with sync_playwright() as p:
     check('setting a password locks safety copies too',J(pg,"()=>fstore.get().map(c=>isLockedCopy(c.data))"),[True]);ctx.close()
 
     ctx,pg=fresh(b)
+    r=J(pg,"()=>{const m={type:'loan',balance:'100000',apr:'6',payment:'900',escrow:'150',freq:'monthly'};return [payDown(m,100000,900),payDown(m,100000,100),toLoan(m)]}")
+    check('escrow does not come off the loan',r,[250,0,750])
+    check('an extra loan payment comes straight off the balance',J(pg,"()=>payDown({type:'loan',apr:'6',escrow:'150'},100000,500,true)"),500)
+    J(pg,"()=>{S.accounts.push({id:'m',type:'loan',name:'Mortgage',balance:'100000',apr:'6',payment:'900',escrow:'150',dueDay:'5',bank:'chk',freq:'monthly'});save()}")
+    pg.clock.set_fixed_time(NOW+datetime.timedelta(minutes=1))
+    r=J(pg,"()=>{const o=occurrences(today(),addD(today(),40)).find(z=>z.acct==='m');OCC[o.key]=o;const c=T.acct('chk').balance;togglePaid(o.key,true);const out=[o.amt,T.acct('m').balance,num(c)-num(T.acct('chk').balance)];togglePaid(o.key,false);return [...out,T.acct('m').balance]}")
+    check('mortgage bill is the full payment and only part lowers the loan',r,[900,'99750',900,'100000']);ctx.close()
+
+    ctx,pg=fresh(b)
     J(pg,"()=>{showSec('settings')}");press(pg,'#setList [data-g="App"]');press(pg,'#pwOn')
     pg.fill('.ov input[name=p1]','short');pg.fill('.ov input[name=p2]','short');press(pg,'.ov [data-ok]')
     check('a short password keeps the box open and says why',[pg.locator('.ov .dlgErr').count(),J(pg,"()=>!!lock.key")],[1,False])
