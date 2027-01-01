@@ -11,6 +11,8 @@ async function doBackup(){
  const c=loadCfg();
  const data=await win.webContents.executeJavaScript("localStorage.getItem('weeklyBudget.v1')");
  if(!data)return null;
+ /* an empty or sample budget must not overwrite today's good backup */
+ try{const o=JSON.parse(data);if(!o.enc&&(o.sample||!((o.accounts||[]).length||(o.bills||[]).length)))return null}catch(e){return null}
  fs.mkdirSync(c.backupDir,{recursive:true});
  const d=new Date(),p=n=>String(n).padStart(2,'0');
  const name=`weekly-budget-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.json`;
@@ -32,6 +34,7 @@ function create(){
  if(loadCfg().win&&loadCfg().win.max)win.maximize();
  let tm=null;const later=()=>{clearTimeout(tm);tm=setTimeout(keepBounds,500)};
  ['resize','move','maximize','unmaximize'].forEach(ev=>win.on(ev,later));
+ win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  Menu.setApplicationMenu(null);win.loadFile('index.html');
  let closing=false;
  win.on('close',async e=>{

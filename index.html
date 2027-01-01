@@ -397,8 +397,9 @@ const dataOf=t=>{try{const o=JSON.parse(t);VIEWKEYS.forEach(k=>delete o[k]);retu
 /* note the day each card or loan balance was typed, whichever screen it was typed on */
 function stampBalances(prevText){try{const o=JSON.parse(prevText),old=new Map((o.accounts||[]).map(a=>[a.id,a]));
  const moved=id=>JSON.stringify(Object.entries(o.paid||{}).filter(([k,r])=>r.acct===id))!==JSON.stringify(Object.entries(S.paid).filter(([k,r])=>r.acct===id));
- S.accounts.forEach(a=>{if(a.type==='bank')return;const p=old.get(a.id);if(!p||(num(p.balance)!==num(a.balance)&&!moved(a.id)))a.balAt=iso(today())})}catch(e){}}
-function save(){if(dataOf(JSON.stringify(S))!==dataOf(lastSnap)){stampBalances(lastSnap);logChange(lastSnap);S.edited=new Date().toISOString();const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now}lastSnap=JSON.stringify(S);persist();render();schedSync();schedRem()}
+ S.accounts.forEach(a=>{if(a.type==='bank')return;const p=old.get(a.id);if(!p||(num(p.balance)!==num(a.balance)&&!moved(a.id))){a.balAt=iso(today());a.balT=Date.now()}})}catch(e){}}
+let restoring=false;
+function save(){if(dataOf(JSON.stringify(S))!==dataOf(lastSnap)){if(!restoring)stampBalances(lastSnap);logChange(lastSnap);S.edited=new Date().toISOString();const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now}lastSnap=JSON.stringify(S);persist();render();schedSync();schedRem()}
 function restoreSnap(t){const keep={};VIEWKEYS.forEach(k=>{if(k!=='edited'&&S[k]!==undefined)keep[k]=S[k]});S=Object.assign(normalize(JSON.parse(t)),keep);lastSnap=JSON.stringify(S);lastT=0;initForms();persist();render()}
 function undo(){if(!undoSt.length)return;redoSt.push(JSON.stringify(S));restoreSnap(undoSt.pop())}
 function redo(){if(!redoSt.length)return;undoSt.push(JSON.stringify(S));restoreSnap(redoSt.pop())}
@@ -589,7 +590,9 @@ function computeWeeks(){
 /* ---------- paid / balances ---------- */
 const OCC={};
 /* A balance typed today may already include a payment, so ask before taking it out again. */
-const balTyped=a=>{if(a&&a.type==='bank')a.balAt=iso(today())};
+const balTyped=a=>{if(a&&a.type==='bank'){a.balAt=iso(today());a.balT=Date.now()}};
+/* a balance typed after an item was ticked already reflects it, so unticking must not add the money back */
+const typedSince=(a,r)=>!!a&&!!a.balT&&a.balT>=(r.t||0);
 const typedToday=o=>!!o&&o.kind!=='goal'&&o.kind!=='charge'&&S.accounts.some(a=>a.id===o.bank&&a.type==='bank'&&a.balAt===iso(today()));
 /* true: already in the balance. false: subtract it. null: cancelled. */
 async function askInBal(list,subNow){const L=list.filter(typedToday);if(!L.length)return false;
@@ -612,7 +615,7 @@ async function askInCard(list){const day=iso(today()),groups=new Map();
   if(!r)return null;if(r.extra!==0)L.forEach(o=>inc.add(o.key))}
  return inc}
 function applyPaid(o,auto,inBal,inCard){
- const rec={d:iso(today()),amt:o.amt,name:o.name,due:iso(o.d)};if(auto)rec.auto=true;
+ const rec={d:iso(today()),t:Date.now(),amt:o.amt,name:o.name,due:iso(o.d)};if(auto)rec.auto=true;
  const a=o.acct?S.accounts.find(x=>x.id===o.acct):null;
  /* a card or loan balance entered after the due date already includes that payment */
  const since=a&&(a.balAt||S.trackFrom),counted=o.kind!=='charge'&&!!a&&(!!inCard||(!!since&&iso(o.d)<since));
@@ -628,15 +631,17 @@ async function confPaid(key){
  const r=S.paid[key];if(!r)return;
  const res=await dialog({title:'Confirm amount paid',body:`<p>${esc(r.name||payName(key))}${r.due?' <span class="muted">due '+esc(r.due)+'</span>':''}</p><label>Amount actually paid<input name="a" type="number" step="0.01" value="${num(r.amt)}"></label><p class="note">If the real amount was different, enter it here. Your balances are corrected. After you confirm, this button goes away.</p>`,ok:'Confirm'});
  if(!res)return;const v=res.v.a===''?num(r.amt):r2(num(res.v.a)),old=num(r.amt),d0=r.d,base=OCC[key];
- if(v!==old){if(base){const ib=!!r.inBank,ic=!!r.acct&&r.red===0;togglePaid(key,false);S.amtOv[key]=v;applyPaid(Object.assign({},base,{amt:v}),false,ib,ic);if(S.paid[key]&&d0)S.paid[key].d=d0}else{r.amt=v}}
+ if(v!==old){if(base){const acc=id=>S.accounts.find(x=>x.id===id),ib=!!r.inBank||(!!r.bank&&typedSince(acc(r.bank),r)),ic=!!r.acct&&(r.red===0||typedSince(acc(r.acct),r));togglePaid(key,false,false,null,true);S.amtOv[key]=v;applyPaid(Object.assign({},base,{amt:v}),false,ib,ic);if(S.paid[key]&&d0)S.paid[key].d=d0}else{r.amt=v}}
  if(S.paid[key])S.paid[key].conf=1;save();toast(v!==old?'Amount confirmed and corrected.':'Amount confirmed.',undo)}
-function togglePaid(key,on,inBal,inCard){
- const o=OCC[key];
+function togglePaid(key,on,inBal,inCard,quiet){
+ const o=OCC[key],kept=[];
  if(on){if(!o)return;applyPaid(o,false,inBal,inCard)}
- else{const r=S.paid[key];if(r){if(r.acct){const a=S.accounts.find(x=>x.id===r.acct);if(a){a.balance=String(r2(num(a.balance)+r.red));if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}}
-  if(r.bank){const bk=S.accounts.find(x=>x.id===r.bank);if(bk)bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}}delete S.paid[key]}
+ else{const r=S.paid[key];if(r){if(r.acct&&r.red){const a=S.accounts.find(x=>x.id===r.acct);if(a){if(typedSince(a,r))kept.push(a.name);else{a.balance=String(r2(num(a.balance)+r.red));if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}}}
+  if(r.bank){const bk=S.accounts.find(x=>x.id===r.bank);if(bk){if(typedSince(bk,r))kept.push(bk.name);else bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}}}delete S.paid[key]}
  save();
+ if(kept.length&&!quiet)setTimeout(()=>keptNote(kept),0);
 }
+const keptNote=names=>toast('You typed '+[...new Set(names)].join(' and ')+' after ticking this, so the balance stays as typed.',undo);
 function applyAuto(){
  if(!S.auto||!S.autoSince)return;
  const from=addD(pd(S.autoSince),1),to=addD(today(),1);if(from>=to)return;
@@ -681,10 +686,10 @@ async function paydayCheck(wi){
   ${had?`<p class="note">${had} already marked paid.</p>`:''}${waitBoxes()}`});
  if(!r)return;const v=r.v;if(v.pay===''||num(v.pay)<0)return toast('Enter the pay amount, so nothing changed.');
  const a=bs.find(x=>x.id===v.b),amt=r2(num(v.pay)),bal=v.bal===undefined||v.bal===''?null:r2(num(v.bal));
- S.weekPay[wi]=String(amt);
  const took=list.filter((b,i)=>v['o'+i]).map(b=>!b.bank&&a?Object.assign({},b,{bank:a.id}):b);
  const ib=bal===null?await askInBal(took,true):false;if(ib===null)return;
  const ic=await askInCard(took);if(!ic)return;
+ S.weekPay[wi]=String(amt);
  took.forEach(b=>{applyPaid(b,false,ib&&typedToday(b),ic.has(b.key));
   const rec=S.paid[b.key],bk=rec&&rec.pend&&S.accounts.find(x=>x.id===rec.pend);if(bk){bk.balance=String(r2(num(bk.balance)-num(rec.pendAmt)));rec.bank=bk.id;rec.bankAmt=rec.pendAmt;delete rec.pend;delete rec.pendAmt}});
  clearWaiting(v);
@@ -940,8 +945,8 @@ async function stopPending(){
   delete v.pend;delete v.pendAmt});
  off();toast(money(took)+' taken off. Checked items now lower the balance right away.',undo)}
 /* Spending dated today or earlier has already happened: record it as paid. */
-function unSpend(id){let had=false;Object.keys(S.paid).filter(k=>k.startsWith('s'+id+'|')).forEach(k=>{const r=S.paid[k],bk=r.bank&&S.accounts.find(z=>z.id===r.bank);if(bk)bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)));delete S.paid[k];had=true});return had}
-function paySpend(x){if((x.freq||'none')!=='none'||x.unlisted||!x.date||x.date>iso(today())||x.date<iso(weekStartOf(pd(S.startDate||iso(today())))))return null;const d=pd(x.date),o=occurrences(d,addD(d,1)).find(z=>z.src==='s'+x.id);if(!o)return null;applyPaid(o,false);return S.paid[o.key]}
+function unSpend(id){let had=false;const kept=new Map();Object.keys(S.paid).filter(k=>k.startsWith('s'+id+'|')).forEach(k=>{const r=S.paid[k],bk=r.bank&&S.accounts.find(z=>z.id===r.bank);if(bk){if(typedSince(bk,r))kept.set(bk.id,bk.name);else bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}delete S.paid[k];had=true});return had&&{kept}}
+function paySpend(x,kept){if((x.freq||'none')!=='none'||x.unlisted||!x.date||x.date>iso(today())||x.date<iso(weekStartOf(pd(S.startDate||iso(today())))))return null;const d=pd(x.date),o=occurrences(d,addD(d,1)).find(z=>z.src==='s'+x.id);if(!o)return null;applyPaid(o,false,!!kept&&kept.has(o.bank));return S.paid[o.key]}
 function recordSpend(v,taken){v.id=uid();S.spendLog.push(v);const r=paySpend(v);if(taken&&r&&r.pend){const b=S.accounts.find(z=>z.id===r.pend);if(b){b.balance=String(r2(num(b.balance)-num(r.pendAmt)));r.bank=b.id;r.bankAmt=r.pendAmt;delete r.pend;delete r.pendAmt}}save();const bk=r&&S.accounts.find(z=>z.id===(r.bank||r.pend));
  toast(!bk?'Spending added.':r.pend?'Spending added. It waits on Home until you tap Cleared.':'Spending added and taken off '+bk.name+'.',undo)}
 async function spendDialog(){const b=banks(),def=(b.find(a=>/check/i.test(a.name||''))||b[0]||{}).id||'';
@@ -1129,7 +1134,7 @@ document.addEventListener('change',async e=>{const t=e.target;
    if(r.v.mode==='all'){x[k]=v;x.chg=[]}else{const d=r.v.date||iso(today());x.chg=(x.chg||[]).filter(c=>c.date!==d);x.chg.push({date:d,amount:v})}
    save();return}
   const redo_=arr==='spendLog'&&!x.unlisted&&unSpend(x.id);
-  x[k]=v;if(redo_)paySpend(x);
+  x[k]=v;if(redo_)paySpend(x,redo_.kept);
   if(arr==='accounts'&&k==='balance')balTyped(x);
   if(arr==='accounts'&&k==='balance'&&num(v)>num(x.startBal))x.startBal=v;
   if(arr==='accounts'&&k==='balance'&&x.type==='loan'){if(v!==''&&num(v)<=0)x.paidOff=iso(today());else delete x.paidOff}
@@ -1139,8 +1144,8 @@ document.addEventListener('change',async e=>{const t=e.target;
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.classList.contains('del')){const arr=b.dataset.arr,x=S[arr].find(i=>i.id===b.dataset.id);if(!x)return;
-  if(await confirmBox('Delete "'+(x.name||x.label||x.date||'this item')+'"? You can undo this with the Undo button.')){if(arr==='spendLog')unSpend(x.id);
-   S[arr]=S[arr].filter(i=>i.id!==x.id);save();toast('Deleted',undo)}}
+  if(await confirmBox('Delete "'+(x.name||x.label||x.date||'this item')+'"? You can undo this with the Undo button.')){const u=arr==='spendLog'&&unSpend(x.id);
+   S[arr]=S[arr].filter(i=>i.id!==x.id);save();toast(u&&u.kept.size?'Deleted. '+[...u.kept.values()].join(' and ')+' stays as you typed it.':'Deleted',undo)}}
  else if(b.dataset.bill)billMenu(b.dataset.bill);
  else if(b.classList.contains('adj'))adjustWeek(b.dataset.w);
  else if(b.classList.contains('hist'))showHist(b.dataset.arr,b.dataset.id);
@@ -1650,7 +1655,7 @@ async function loadState(t){let j=JSON.parse(t);
  if(j&&j.enc){const r=await dialog({title:'Password protected backup',body:'<label>Password for this backup<input name="pw" type="password"></label>',ok:'Open'});if(!r)return false;
   try{j=JSON.parse(await decryptWith(await deriveKey(r.v.pw,unb64(j.salt)),j))}catch(e){throw new Error('Wrong password')}}
  if(!j||!Array.isArray(j.accounts)||!Array.isArray(j.bills))throw new Error('Not a budget backup');
- S=normalize(j);initForms();save();return true}
+ S=normalize(j);initForms();restoring=true;try{save()}finally{restoring=false}return true}
 
 /* ---- encrypted sync through a Google Drive file ---- */
 const SY={
@@ -1696,7 +1701,9 @@ async function syncNow(manual){
   const rem=JSON.parse(txt),re=rem.edited||'',le=S.edited||'',empty=!S.accounts.length&&!S.bills.length;
   if(re===le){cf.base=le;cf.last=now;sstore.set(cf);syncMsg='Up to date at '+fmtT(now);if(manual)toast('Already up to date.');return}
   let c;
-  if(cf.base!==undefined&&re===cf.base)c='push';
+  const remEmpty=!(rem.accounts||[]).length&&!(rem.bills||[]).length;
+  if(empty&&!remEmpty&&le&&cf.base!==undefined){if(window.__bg){syncMsg='Waiting for your choice.';return}const r=await dialog({title:'This device has been cleared',body:'<p>This device has no accounts or bills, but the sync file still does.</p><p class="note">Use sync file brings your information back. Erase the sync file too makes your other devices empty the next time they sync.</p>',ok:'Use sync file',cancel:'Decide later',extra:['Erase the sync file too']});c=!r?null:r.extra===0?'push':'pull'}
+  else if(cf.base!==undefined&&re===cf.base)c='push';
   else if(empty||(cf.base!==undefined&&le===cf.base))c='pull';
   else{if(window.__bg){syncMsg='Waiting for your choice.';return}const r=await dialog({title:'Choose which copy to keep',body:`<p>This device and the sync file both have changes.</p><p class="note">This device last changed: ${fmtT(le)}<br>Sync file last changed: ${fmtT(re)}</p><p>Using the sync file replaces what is on this device (you can Undo). Keeping this device replaces the sync file.</p>`,ok:'Use sync file',cancel:'Decide later',extra:['Keep this device']});c=!r?null:r.extra===0?'push':'pull'}
   if(c==='push')await push();
