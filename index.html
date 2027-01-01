@@ -141,7 +141,7 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
 .acards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
 .acards .agrp{grid-column:1/-1;margin:8px 0 0;font-size:14px;border-bottom:2px solid var(--accent,#1f6f5c);padding-bottom:4px}
 .acard{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);min-width:0}.acard.ended{opacity:.65}
-.acard .ahead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.acard .ainfo{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.acard .abal{font-size:18px;font-weight:700}
+.acard .ahead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.acard .ainfo{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}.acard .abal{font-size:18px;font-weight:700}.acard .al4{white-space:nowrap;font-weight:400}
 .acard .aedit{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.acard.open .aedit{display:grid}
 .acard .af{display:flex;flex-direction:column;gap:2px;min-width:0;justify-content:flex-end}.acard .af.aact{grid-column:1/-1;flex-direction:row;justify-content:flex-end;gap:8px}
 .acard .af input:not([type=checkbox]),.acard .af select{width:100%!important;min-width:0;box-sizing:border-box}
@@ -1068,7 +1068,7 @@ function acctCards(){const box=$('#acctTable'),t=box.querySelector('table');if(!
   const card=document.createElement('div'),open=openAccts.has(id);card.className='acard'+(tr.classList.contains('ended')?' ended':'')+(open?' open':'');card.dataset.id=id;
   const bank=S.accounts.find(x=>x.id===a.bank),pay=num(effVal(a,'payment'));
   const facts=a.type==='bank'?[a.last4?'Ends in '+a.last4:'']:[pay?money(pay)+(a.freq==='weekly'?' weekly':a.freq==='biweekly'?' every 2 weeks':' a month'):'No payment set',num(a.dueDay)?'due day '+num(a.dueDay):'',num(a.apr)?num(a.apr)+'% APR':'',a.type==='credit'&&num(a.limit)?'limit '+money(num(a.limit)):'',a.endDate?'ends '+fmt(pd(a.endDate))+', '+a.endDate.slice(0,4):'',bank?'from '+bank.name:''];
-  card.innerHTML=`<div class="ahead"><div class="ainfo"><b>${esc(a.name||'Unnamed')}</b><span class="abal">${money(num(a.balance))}${a.type==='bank'?'':' owed'}</span><span class="note">${esc(facts.filter(Boolean).join(', '))}</span></div><button type="button" class="b" data-aedit="${esc(id)}" aria-expanded="${open}">${open?'Done':'Edit'}</button></div><div class="aedit"></div>`;
+  card.innerHTML=`<div class="ahead"><div class="ainfo"><span class="aname"><b>${esc(a.name||'Unnamed')}</b>${a.type==='credit'&&a.last4?` <span class="note al4">...${esc(a.last4)}</span>`:''}</span><span class="abal">${money(num(a.balance))}${a.type==='bank'?'':' owed'}</span><span class="note">${esc(facts.filter(Boolean).join(', '))}</span></div><button type="button" class="b" data-aedit="${esc(id)}" aria-expanded="${open}">${open?'Done':'Edit'}</button></div><div class="aedit"></div>`;
   const body=card.querySelector('.aedit');
   cells.forEach((c,i)=>{if(!c.querySelector('input,select,button'))return;const f=document.createElement('div');f.className='af'+(head[i]?'':' aact');
    if(head[i]){const l=document.createElement('span');l.className='note';l.textContent=head[i];f.appendChild(l)}
