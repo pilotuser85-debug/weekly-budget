@@ -124,6 +124,18 @@ with sync_playwright() as p:
     check('mortgage bill is the full payment and only part lowers the loan',r,[900,'99750',900,'100000']);ctx.close()
 
     ctx,pg=fresh(b)
+    J(pg,"()=>{S.accounts.push({id:'m',type:'loan',name:'Mortgage',balance:'100000',apr:'6',payment:'900',escrow:'150',dueDay:'5',bank:'chk',freq:'monthly'});save()}")
+    pg.clock.set_fixed_time(NOW+datetime.timedelta(minutes=1))
+    J(pg,"()=>{const o=occurrences(today(),addD(today(),40)).find(z=>z.acct==='m');OCC[o.key]=o;window.k=o.key;togglePaid(o.key,true)}")
+    check('interest and escrow are kept for each payment',J(pg,"()=>loanMonths(T.acct('m'),'2027').map(m=>[m.i,m.e,m.amt])"),[[500,150,900]])
+    J(pg,"()=>{showSec('debt');document.querySelectorAll('#debt details').forEach(d=>d.open=true)}")
+    check('the year total is on Debt and Goals',J(pg,"()=>[...document.querySelectorAll('#debt .ieT tr:last-child td')].map(x=>x.textContent)"),['Total','$500.00','$150.00','$250.00',''])
+    press(pg,'#debt [data-ie=m]');pg.fill('.ov input[name=i]','480');press(pg,'.ov [data-ok]')
+    check('matching the statement corrects the balance',J(pg,"()=>[loanMonths(T.acct('m'),'2027')[0].i,T.acct('m').balance]"),[480,'99730'])
+    J(pg,"()=>togglePaid(k,false)")
+    check('unticking after an adjustment restores the balance',J(pg,"()=>T.acct('m').balance"),'100000');ctx.close()
+
+    ctx,pg=fresh(b)
     J(pg,"()=>{showSec('settings')}");press(pg,'#setList [data-g="App"]');press(pg,'#pwOn')
     pg.fill('.ov input[name=p1]','short');pg.fill('.ov input[name=p2]','short');press(pg,'.ov [data-ok]')
     check('a short password keeps the box open and says why',[pg.locator('.ov .dlgErr').count(),J(pg,"()=>!!lock.key")],[1,False])

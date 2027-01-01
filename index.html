@@ -623,9 +623,11 @@ async function askInBal(list,subNow){const L=list.filter(typedToday);if(!L.lengt
 /* escrow is the insurance or tax part of a loan payment: you pay it, but it does not lower the loan */
 const escrowOf=a=>a.type==='loan'?num(a.escrow):0;
 const toLoan=a=>Math.max(0,num(a.payment)-escrowOf(a));
+/* one payment period of interest on a loan */
+const loanInt=(a,bal)=>num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;
 /* how much a payment lowers a balance. A card drops by the whole payment, since its interest is added
    later on the statement. A loan payment covers that period's interest first. */
-const payDown=(a,bal,amt,extra)=>{if(a.type==='credit'||extra)return Math.min(bal,amt);amt=Math.max(0,amt-escrowOf(a));const i=num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;return Math.max(0,Math.min(bal,amt-i))};
+const payDown=(a,bal,amt,extra)=>{if(a.type==='credit'||extra)return Math.min(bal,amt);amt=Math.max(0,amt-escrowOf(a));return Math.max(0,Math.min(bal,amt-loanInt(a,bal)))};
 /* A card or loan balance typed today may already include the payment being ticked, so ask.
    Returns the keys that are already included, or null if cancelled. */
 async function askInCard(list){const day=iso(today()),groups=new Map();
@@ -642,7 +644,8 @@ function applyPaid(o,auto,inBal,inCard){
  /* a card or loan balance entered after the due date already includes that payment */
  const since=a&&(a.balAt||S.trackFrom),counted=!!a&&(o.kind==='charge'?o.src[0]==='s'&&!!inCard:!!inCard||(!!since&&iso(o.d)<since));
  if(counted){rec.red=0;rec.acct=a.id}
- else if(a){const bal=num(a.balance);
+ if(a&&a.type==='loan'&&!o.extraId){const e=Math.min(escrowOf(a),o.amt);rec.esc=r2(e);rec.int=r2(Math.max(0,Math.min(o.amt-e,loanInt(a,num(a.balance)))))}
+ if(!counted&&a){const bal=num(a.balance);
   if(o.kind==='charge'){if(String(a.balance??'').trim()==='')rec.blank=1;a.balance=String(r2(bal+o.amt));rec.red=-o.amt;rec.acct=a.id}
   else{const red=payDown(a,bal,o.amt,!!o.extraId);a.balance=String(r2(bal-red));rec.red=r2(red);rec.acct=a.id;if(a.type==='loan'&&num(a.balance)<=0.005)a.paidOff=iso(o.d)}}
  if(o.bank&&o.kind!=='charge'&&o.kind!=='goal'){const bk=S.accounts.find(x=>x.id===o.bank&&x.type==='bank');if(bk){if(inBal){rec.inBank=bk.id;rec.inAmt=o.amt}else if(S.pendingOn){rec.pend=bk.id;rec.pendAmt=o.amt}else{bk.balance=String(r2(num(bk.balance)-o.amt));rec.bank=bk.id;rec.bankAmt=o.amt}}}
@@ -1472,6 +1475,35 @@ function pulledThisWeek(w){const a=iso(w.start),b=iso(w.end),out={},main=(mainBa
  S.spendLog.forEach(x=>{if(x.bank&&inWk(x.date||'')&&x.date<=iso(today()))out[x.bank]=(out[x.bank]||0)+num(x.amount)});
  const own=bankOwn(w,'rem');
  return S.accounts.filter(x=>x.type==='bank'&&out[x.id]>0).map(x=>({id:x.id,name:x.name||'Bank account',out:r2(out[x.id]),left:r2(own?own[x.id]:w.live?w.live.left:w.rem)}))}
+/* ---------- interest and escrow paid, from the payments marked as paid ---------- */
+let ieYear='';
+/* payments ticked before these figures were kept are worked out from what came off the balance */
+function loanSplit(a,r){const amt=num(r.amt);if(r.int!==undefined)return{i:num(r.int),e:num(r.esc)};
+ const e=Math.min(escrowOf(a),amt),diff=amt-num(r.red);
+ if(num(r.red)>0)return{i:r2(Math.max(0,diff>=e-0.005?diff-e:diff)),e:r2(e)};
+ return{i:r2(Math.max(0,Math.min(amt-e,loanInt(a,num(a.balance))))),e:r2(e)}}
+const loanPays=a=>Object.entries(S.paid).filter(([k])=>k.startsWith('a'+a.id+'|')).map(([k,r])=>({k,r,due:r.due||k.split('|')[1]})).sort((x,y)=>x.due<y.due?-1:1);
+function loanMonths(a,year){const m=new Map();loanPays(a).filter(p=>p.due.slice(0,4)===year).forEach(p=>{const key=p.due.slice(0,7),x=m.get(key)||{key,i:0,e:0,amt:0,stmt:false,list:[]},v=loanSplit(a,p.r);x.i=r2(x.i+v.i);x.e=r2(x.e+v.e);x.amt=r2(x.amt+num(p.r.amt));x.stmt=x.stmt||!!p.r.stmt;x.list.push(p.r);m.set(key,x)});return[...m.values()]}
+function interestSection(){const loans=S.accounts.filter(a=>a.type==='loan');if(!loans.length)return'';
+ const now=String(today().getFullYear()),years=[...new Set([now,...loans.flatMap(a=>loanPays(a).map(p=>p.due.slice(0,4)))])].sort();
+ const year=years.includes(ieYear)?ieYear:now,all=loans.map(a=>({a,ms:loanMonths(a,year)})),sum=k=>r2(all.reduce((q,x)=>q+x.ms.reduce((w,m)=>w+m[k],0),0));
+ let h=`<label style="max-width:160px;display:flex;flex-direction:row;gap:8px;align-items:center">Year<select class="ieYear">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label><div class="tiles"><div class="tile"><div class="l">Escrow paid in ${year}</div><div class="v">${money(sum('e'))}</div></div><div class="tile"><div class="l">Interest paid in ${year}</div><div class="v neg">${money(sum('i'))}</div></div></div>`;
+ all.forEach(({a,ms})=>{h+=`<h3 style="margin:14px 0 6px">${esc(a.name||'Loan')}</h3>`;
+  if(!num(a.apr))h+='<p class="note">Enter the APR on Accounts and Bills so interest can be worked out.</p>';
+  if(!ms.length){h+=`<p class="note">No payments marked as paid in ${year} yet.</p>`;return}
+  const tot=k=>r2(ms.reduce((q,m)=>q+m[k],0));
+  h+=`<div class="tw"><table class="ieT"><tr><th>Month</th><th class=n>Interest</th><th class=n>Escrow</th><th class=n>Principal</th><th></th></tr>${ms.map(m=>`<tr><td>${MN[+m.key.slice(5)-1]}${m.stmt?'<div class="note">From statement</div>':''}</td><td class=n>${money(m.i)}</td><td class=n>${money(m.e)}</td><td class=n>${money(r2(m.amt-m.i-m.e))}</td><td><button class="b" data-ie="${esc(a.id)}" data-m="${m.key}">Adjust</button></td></tr>`).join('')}<tr><td><b>Total</b></td><td class=n><b>${money(tot('i'))}</b></td><td class=n><b>${money(tot('e'))}</b></td><td class=n><b>${money(r2(tot('amt')-tot('i')-tot('e')))}</b></td><td></td></tr></table></div>`});
+ return h+'<p class="note">Counts payments marked as paid, by due date. Interest is an estimate until you adjust it to match your statement.</p>'}
+async function adjustLoanMonth(id,key){const a=S.accounts.find(x=>x.id===id),m=a&&loanMonths(a,key.slice(0,4)).find(x=>x.key===key);if(!m)return;
+ const fix=m.list.every(r=>num(r.red)>0&&!typedSince(a,r));
+ const res=await dialog({title:'Match your statement: '+MN[+key.slice(5)-1]+' '+key.slice(0,4),ok:'Save',body:`<p class="note">Enter the figures from your statement for ${esc(a.name||'this loan')}. You paid ${money(m.amt)} this month.</p><label>Interest<input name="i" type="number" step="0.01" inputmode="decimal" value="${m.i.toFixed(2)}"></label><label>Escrow<input name="e" type="number" step="0.01" inputmode="decimal" value="${m.e.toFixed(2)}"></label><label class="ck" style="display:flex;flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="bal" ${fix?'checked':''} style="width:20px;height:20px;flex:none;margin:0"> Also correct the loan balance by the difference</label><p class="note">Leave this unticked if you already typed the balance from your statement.</p>`,
+  check:v=>v.i===''||v.e===''||num(v.i)<0||num(v.e)<0?'Enter both amounts. Use 0 if there is none.':num(v.i)+num(v.e)>m.amt+0.005?'Interest and escrow cannot be more than the '+money(m.amt)+' you paid.':''});
+ if(!res)return;const i=r2(num(res.v.i)),e=r2(num(res.v.e)),d=r2(i+e-m.i-m.e);
+ m.list.forEach((r,n)=>{r.int=n?0:i;r.esc=n?0:e;r.stmt=1});
+ if(res.v.bal&&d){const r=m.list[0];r.red=r2(num(r.red)-d);r.acct=a.id;a.balance=String(r2(num(a.balance)+d));if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}
+ save();toast(res.v.bal&&d?'Saved. '+a.name+' balance is now '+money(num(a.balance))+'.':'Saved.',undo)}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ie]');if(b)adjustLoanMonth(b.dataset.ie,b.dataset.m)});
+document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('ieYear')){ieYear=e.target.value;render()}});
 function renderMore(){
  const t=today(),wk=W.find(w=>w.start<=t&&t<addD(w.start,7));let hasPay=false;try{hasPay=(JSON.parse(TPRAW).checks||[]).some(c=>+c.net>0)}catch(e){}
  let top=S.simple?(hasPay?payCard():''):payCard()+avgPayCard();
@@ -1493,6 +1525,7 @@ function renderMore(){
   $('#home').insertAdjacentHTML('afterbegin',`<div class="tile thisweek" style="margin:0 0 10px"><div class="l">Left this week${own?' in '+esc(main.name||'Bank account'):''} (${fmt(wk.start)} - ${fmt(wk.end)})</div><div class="v ${v<0?'neg':v<num(S.low)?'warn':'pos'}">${money(v)}</div>${rows}<div class="note">${!pl.length&&S.accounts.some(a=>a.type==='bank')?(own?'':'All bank accounts. ')+'Nothing has been taken out yet this week. ':''}${left>0.005?money(left)+' still to pay.':'Nothing left to pay.'}${wk.live&&wk.live.coming?' Includes '+money(wk.live.coming)+' still to arrive.':''} <button class="b" data-act="seeweek" style="font-size:12px;padding:2px 8px">See the week</button></div></div>`)}
  let h='';
  const cards=S.accounts.filter(a=>a.type==='credit'&&(a.stmtDay||a.dueDay));
+ {const ie=interestSection();if(ie)h+=sect('Interest and escrow','Interest and escrow paid',ie)}
  if(cards.length)h+=sect('Card dates','Card dates',`<div class="tw"><table><tr><th>Card</th><th>Statement closes</th><th>Payment due</th><th class=n>Balance</th><th class=n>Minimum</th><th class=n>Suggested to pay in full</th></tr>`+cards.map(a=>{const sd=a.stmtDay?nextDay(+a.stmtDay):null,dd=a.dueDay?nextDay(+a.dueDay):null,wks=sd?Math.max(0,Math.round((sd-t)/6048e5)):0;return `<tr><td>${esc(a.name)}</td><td>${sd?fmt(sd):'-'}</td><td>${dd?fmt(dd):'-'}</td><td class=n>${money(num(a.balance))}</td><td class=n>${num(a.minPay)?money(num(a.minPay)):'-'}</td><td class=n>${money(num(a.balance)+num(a.spend)*wks)}</td></tr>`}).join('')+`</table></div><p class=note>Suggested amount is the balance plus expected weekly spending until the statement closes.</p>`);
  const up=W.filter(w=>w.end>=t).slice(0,52).map(w=>({v:w.rem,x:'week of '+fmt(w.start)}));
  if(up.length>=2)h+=sect('Projected balance','Projected balance, next '+up.length+' weeks',`<div class="tile">${lineChart(up,'var(--accent)')}</div>`);
@@ -1987,7 +2020,7 @@ function splitHome(){const home=$('#home'),T={bal:$('#bal'),debt:$('#debt'),ins:
    if(e.classList.contains('baltiles')){const keep=[],out=[];e.querySelectorAll(':scope>.tile').forEach(t=>{const l=(t.querySelector('.l')||{}).textContent||'';if(/^Bank accounts/.test(l.trim())&&!t.querySelector('.bklist'))out.push(t.cloneNode(true));(S.simple||/^(Bank accounts|Net)/.test(t.querySelector('.l')&&l.trim())?keep:out).push(t);if(/^Bank accounts/.test(l.trim())&&!t.querySelector('.bklist')){const bs=S.accounts.filter(x=>x.type==='bank');if(bs.length){const d=document.createElement('div');d.className='bklist';d.style.cssText='margin-top:10px;font-size:13px;border-top:1px solid var(--border,rgba(128,128,128,.3));padding-top:6px';d.innerHTML=bs.map(x=>`<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:2px 0"><span style="min-width:0;overflow-wrap:anywhere">${esc(x.name||'Account')}</span><span style="white-space:nowrap;margin-left:auto" class="${num(x.balance)<0?'neg':'pos'}">${money(num(x.balance))}</span></div>`).join('');t.append(d)}}});
     if(out.length){const d=document.createElement('div');d.className='tiles';out.forEach(t=>d.append(S.simple?t.cloneNode(true):t));mv.bal.push(d)}cur='home';return}
    if(/Next paycheck|Unpaid|Lowest/.test(e.textContent)){mv.bal.push(e);return}}
-  else if(e.tagName==='DETAILS'){const t=e.dataset.t||'';const k=/^(Planning|Payoff order|Card dates)$/.test(t)?'debt':/^(Projected balance|Spending by category|Net worth)$/.test(t)||e.classList.contains('hd')?'ins':'';if(k){mv[k].push(e);return}}
+  else if(e.tagName==='DETAILS'){const t=e.dataset.t||'';const k=/^(Planning|Payoff order|Card dates|Interest and escrow)$/.test(t)?'debt':/^(Projected balance|Spending by category|Net worth)$/.test(t)||e.classList.contains('hd')?'ins':'';if(k){mv[k].push(e);return}}
   if(cur!=='home'&&mv[cur])mv[cur].push(e)});
  Object.keys(mv).forEach(k=>{const p=document.createElement('p');p.className='muted';p.textContent=intro[k];T[k].append(p);mv[k].forEach(e=>T[k].append(e));if(mv[k].length===0){const q=document.createElement('p');q.className='note';q.textContent='Nothing to show here yet.';T[k].append(q)}});
  if(!home.querySelector('.bdl')){const n=document.createElement('p');n.className='muted';n.textContent='No bills in this range.';home.append(n)}}
