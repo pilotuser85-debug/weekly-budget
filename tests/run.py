@@ -149,7 +149,10 @@ with sync_playwright() as p:
     fc.value.set_files(pdf);pg.wait_for_selector('.ov input[name=bal]',timeout=20000)
     check('the statement is read',J(pg,"()=>['date','amt','int','esc','bal','apr'].map(n=>document.querySelector('.ov [name='+n+']').value)"),['2026-12-01','900.00' if False else '900','497.51','150.00','99251.37','6.000'])
     press(pg,'.ov [data-ok]')
-    check('the statement updates the month and balance',J(pg,"()=>[loanMonths(T.acct('m'),'2026').find(m=>m.key==='2026-12').i,T.acct('m').balance,S.loanHist.length]"),[497.51,'99251.37',2]);ctx.close()
+    check('the statement updates the month and balance',J(pg,"()=>[loanMonths(T.acct('m'),'2026').find(m=>m.key==='2026-12').i,T.acct('m').balance,S.loanHist.length]"),[497.51,'99251.37',2]);J(pg,"()=>{showSec('debt');document.querySelectorAll('#debt details').forEach(d=>d.open=true)}")
+    press(pg,'#debt [data-act=closeesc]');pg.fill('.ov input[name=date]','2026-10-20');pg.fill('.ov input[name=amt]','1200');press(pg,'.ov [data-ok]')
+    check('closing escrow counts in that year only',J(pg,"()=>{const t=y=>loanMonths(T.acct('m'),y).reduce((q,m)=>q+m.e,0);return [t('2026'),t('2027'),T.acct('m').balance,...T.bal()]}"),[1500,0,'99251.37','500','1500'])
+    ctx.close()
 
     ctx,pg=fresh(b)
     J(pg,"()=>{showSec('settings')}");press(pg,'#setList [data-g="App"]');press(pg,'#pwOn')
