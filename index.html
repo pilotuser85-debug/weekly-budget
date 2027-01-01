@@ -110,6 +110,7 @@ nav .sh{display:none}@media(max-width:700px),(max-width:1000px) and (pointer:coa
 #rep{display:none}
 body.dragging .wk{outline:2px dashed var(--accent);outline-offset:-3px}.wk.dragover{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 10%,transparent)}.wk.dragover::after{content:attr(data-drop);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--accent);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:13px;white-space:nowrap;z-index:5;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .debtOv .tw table{width:100%}
+.ieL{border:1px solid var(--border);border-radius:10px;padding:0 12px;margin:8px 0}.ieL>summary{cursor:pointer;padding:12px 0}.ieL>summary .note{display:inline-block;margin-left:6px}.ieL[open]{padding-bottom:10px}
 @media(max-width:640px){#manage .tw td.pf{width:100%}#manage .tw td.pf select{font-size:15px;min-height:40px}#manage #spForm label.pf{grid-column:1/-1}}
 @media print{body.rep>*:not(#rep):not(style){display:none!important}body.rep #rep{display:block;color:#000;background:#fff;font-size:12px}#rep h1{font-size:20px;margin:0 0 6px}#rep h2{font-size:14px;margin:14px 0 4px}#rep table{width:100%;border-collapse:collapse}#rep th,#rep td{border-bottom:1px solid #bbb;padding:3px 6px;text-align:left}#rep .n{text-align:right}#rep .rs{margin:4px 0}}
 @media print{.mcal{min-width:0}.mvw{overflow:visible}#gs,#menuBtn,#menuPop{display:none!important}header,.noprint,.form,.months,.adj,.mv{display:none!important}body{background:#fff;color:#000}main{padding:0}.weeks{grid-template-columns:repeat(2,1fr)}.sec{display:none}#weeks{display:block}.wk{break-inside:avoid;color:#000}}
@@ -450,7 +451,8 @@ function dialog({title,body,ok='Save',cancel='Cancel',extra=[],check}){return ne
 const confirmBox=(msg,ok='Delete')=>dialog({title:'Please confirm',body:'<p>'+esc(msg)+'</p>',ok}).then(r=>!!(r&&r.ok));
 
 /* ---------- navigation ---------- */
-function showSec(id){ document.querySelectorAll('nav button,.sec').forEach(e=>e.classList.remove('on'));document.querySelector(`nav button[data-s=${id}]`).classList.add('on');if(S.simple&&id!=='home'&&id!=='weeks')$('#navMore').classList.add('on');$('#'+id).classList.add('on');scrollTo(0,0);requestAnimationFrame(()=>scrollTo(0,0))}
+function showSec(id){ if(id==='debt'&&!$('#debt').classList.contains('on')){ieOpen.clear();document.querySelectorAll('#debt details').forEach(d=>{d.open=false;if(d.classList.contains('sd'))S.setOpen[d.dataset.t]=false})}
+ document.querySelectorAll('nav button,.sec').forEach(e=>e.classList.remove('on'));document.querySelector(`nav button[data-s=${id}]`).classList.add('on');if(S.simple&&id!=='home'&&id!=='weeks')$('#navMore').classList.add('on');$('#'+id).classList.add('on');scrollTo(0,0);requestAnimationFrame(()=>scrollTo(0,0))}
 document.querySelectorAll('nav button[data-s]').forEach(b=>b.onclick=()=>showSec(b.dataset.s));
 function setSimple(on){S.simple=!!on;if(on)S.view='weeks';initForms();showSec('home');save();toast(on?'Simple view on.':'Full view on. All pages are showing.')}
 async function pickMenu(title,opts){let k='';const p=dialog({title,body:opts.map(o=>`<button type="button" class="b" data-pick="${o[0]}" style="display:block;width:100%;margin:6px 0;min-height:44px;text-align:left">${o[1]}</button>`).join(''),ok:'Close',cancel:''});
@@ -1478,7 +1480,8 @@ function pulledThisWeek(w){const a=iso(w.start),b=iso(w.end),out={},main=(mainBa
  const own=bankOwn(w,'rem');
  return S.accounts.filter(x=>x.type==='bank'&&out[x.id]>0).map(x=>({id:x.id,name:x.name||'Bank account',out:r2(out[x.id]),left:r2(own?own[x.id]:w.live?w.live.left:w.rem)}))}
 /* ---------- interest and escrow paid, from the payments marked as paid ---------- */
-let ieYear='';
+let ieYear='';const ieOpen=new Set();
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('ieL'))ieOpen[d.open?'add':'delete'](d.dataset.loan)},true);
 /* payments ticked before these figures were kept are worked out from what came off the balance */
 function loanSplit(a,r){const amt=num(r.amt);if(r.int!==undefined)return{i:num(r.int),e:isMortgage(a)?num(r.esc):0};
  const e=Math.min(escrowOf(a),amt),diff=amt-num(r.red);
@@ -1496,11 +1499,11 @@ function interestSection(){const loans=S.accounts.filter(a=>a.type==='loan');if(
  const now=String(today().getFullYear()),years=[...new Set([now,...loans.flatMap(a=>[...loanPays(a).map(p=>p.due),...histOf(a).map(h=>h.date),...(num(a.closeEsc)>0&&a.closeDate?[a.closeDate]:[])].map(d=>d.slice(0,4)))])].sort(),mort=loans.some(isMortgage);
  const year=years.includes(ieYear)?ieYear:now,all=loans.map(a=>({a,ms:loanMonths(a,year)})),sum=k=>r2(all.reduce((q,x)=>q+x.ms.reduce((w,m)=>w+m[k],0),0));
  let h=`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${mort?'<button class="b p" data-act="mstmt">Upload mortgage statement</button><button class="b" data-act="closeesc">Add escrow paid at closing</button>':''}<button class="b" data-act="pastpay">Add a past payment</button></div>`+(mort?'':'<p class="note">To upload a mortgage statement, set Mortgage to Yes on that loan under Accounts and Bills.</p>')+`<label style="max-width:160px;display:flex;flex-direction:row;gap:8px;align-items:center">Year<select class="ieYear">${years.map(y=>`<option ${y===year?'selected':''}>${y}</option>`).join('')}</select></label><div class="tiles">${mort?`<div class="tile"><div class="l">Escrow paid in ${year}</div><div class="v">${money(sum('e'))}</div></div>`:''}<div class="tile"><div class="l">Interest paid in ${year}</div><div class="v neg">${money(sum('i'))}</div></div></div>`;
- all.forEach(({a,ms})=>{const mg=isMortgage(a);h+=`<h3 style="margin:14px 0 6px">${esc(a.name||'Loan')}</h3>`;
+ all.forEach(({a,ms})=>{const mg=isMortgage(a),add=k=>r2(ms.reduce((q,m)=>q+m[k],0));h+=`<details class="ieL" data-loan="${esc(a.id)}" ${ieOpen.has(a.id)?'open':''}><summary><b>${esc(a.name||'Loan')}</b> <span class="note">Interest ${money(add('i'))}${mg?', escrow '+money(add('e')):''}</span></summary><div>`;
   if(!num(a.apr))h+='<p class="note">Enter the APR on Accounts and Bills so interest can be worked out.</p>';
-  if(!ms.length){h+=`<p class="note">No payments marked as paid in ${year} yet.</p>`;return}
+  if(!ms.length){h+=`<p class="note">No payments marked as paid in ${year} yet.</p></div></details>`;return}
   const tot=k=>r2(ms.reduce((q,m)=>q+m[k],0));
-  h+=`<div class="tw"><table class="ieT"><tr><th>Month</th><th class=n>Interest</th>${mg?'<th class=n>Escrow</th>':''}<th class=n>Principal</th><th></th></tr>${ms.map(m=>`<tr><td><span>${MN[+m.key.slice(5)-1]}${m.close?'<div class="note">At closing</div>':m.stmt?'<div class="note">From statement</div>':m.hist?'<div class="note">Entered by you</div>':''}</span></td><td class=n>${money(m.i)}</td>${mg?`<td class=n>${money(m.e)}</td>`:''}<td class=n>${money(r2(m.amt-m.i-m.e))}</td><td>${m.close?`<button class="b" data-close="${esc(a.id)}">Edit</button>`:m.hist?`<button class="b" data-hist="${esc(m.hist)}">Edit</button>`:`<button class="b" data-ie="${esc(a.id)}" data-m="${m.key}">Adjust</button>`}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class=n><b>${money(tot('i'))}</b></td>${mg?`<td class=n><b>${money(tot('e'))}</b></td>`:''}<td class=n><b>${money(r2(tot('amt')-tot('i')-tot('e')))}</b></td><td></td></tr></table></div>`});
+  h+=`<div class="tw"><table class="ieT"><tr><th>Month</th><th class=n>Interest</th>${mg?'<th class=n>Escrow</th>':''}<th class=n>Principal</th><th></th></tr>${ms.map(m=>`<tr><td><span>${MN[+m.key.slice(5)-1]}${m.close?'<div class="note">At closing</div>':m.stmt?'<div class="note">From statement</div>':m.hist?'<div class="note">Entered by you</div>':''}</span></td><td class=n>${money(m.i)}</td>${mg?`<td class=n>${money(m.e)}</td>`:''}<td class=n>${money(r2(m.amt-m.i-m.e))}</td><td>${m.close?`<button class="b" data-close="${esc(a.id)}">Edit</button>`:m.hist?`<button class="b" data-hist="${esc(m.hist)}">Edit</button>`:`<button class="b" data-ie="${esc(a.id)}" data-m="${m.key}">Adjust</button>`}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class=n><b>${money(tot('i'))}</b></td>${mg?`<td class=n><b>${money(tot('e'))}</b></td>`:''}<td class=n><b>${money(r2(tot('amt')-tot('i')-tot('e')))}</b></td><td></td></tr></table></div></div></details>`});
  return h+'<p class="note">Counts payments marked as paid, statements you upload and past payments you add. Interest is an estimate until you adjust it to match your statement.</p>'}
 async function adjustLoanMonth(id,key){const a=S.accounts.find(x=>x.id===id),m=a&&loanMonths(a,key.slice(0,4)).find(x=>x.key===key);if(!m)return;
  const fix=m.list.every(r=>num(r.red)>0&&!typedSince(a,r));
@@ -1532,7 +1535,7 @@ async function payEntry(v,mode){const isStmt=mode==='statement',loans=S.accounts
  if(isStmt){if(q.bal!==''&&num(q.bal)>=0){a.balance=String(r2(num(q.bal)));balTyped(a)}
   if(num(q.apr)>0&&num(q.apr)<=100)a.apr=q.apr;
   if(q.fut){const old=num(effVal(a,'payment')),neu=r2(num(q.amt));if(old!==neu){if(old>0){const d=iso(today());a.chg=(a.chg||[]).filter(c=>c.date!==d);a.chg.push({date:d,amount:String(neu)})}else a.payment=String(neu)}a.escrow=String(r2(num(q.esc)))}}
- ieYear=q.date.slice(0,4);save();toast('Saved to '+a.name+', '+MN[+key.slice(5)-1]+' '+key.slice(0,4)+'.',undo);
+ ieYear=q.date.slice(0,4);ieOpen.add(a.id);save();toast('Saved to '+a.name+', '+MN[+key.slice(5)-1]+' '+key.slice(0,4)+'.',undo);
  if(res.extra===0){const d=pd(q.date),n=new Date(d.getFullYear(),d.getMonth()+1,1);n.setDate(Math.min(d.getDate(),dim(n.getFullYear(),n.getMonth())));if(iso(n)<=iso(today()))return payEntry({loan:a.id,date:iso(n),amt:q.amt,int:q.int,esc:q.esc},'add');toast('Saved. That brings you up to today.')}}
 async function closingEscrow(id){const loans=S.accounts.filter(isMortgage);if(!loans.length)return toast('Add your mortgage as a loan first and set Mortgage to Yes.');
  const a0=loans.find(a=>a.id===id)||loans.find(a=>!num(a.closeEsc))||loans[0],had=num(a0.closeEsc)>0;
@@ -1542,7 +1545,7 @@ async function closingEscrow(id){const loans=S.accounts.filter(isMortgage);if(!l
  const o=[...document.querySelectorAll('.ov')].pop();o.querySelector('[name=loan]').onchange=e=>{const x=S.accounts.find(z=>z.id===e.target.value);o.querySelector('[name=date]').value=x.closeDate||'';o.querySelector('[name=amt]').value=x.closeEsc||''};
  const res=await p;if(!res)return;const a=S.accounts.find(z=>z.id===res.v.loan);
  if(res.extra===0){delete a.closeEsc;delete a.closeDate;save();return toast('Removed.',undo)}
- a.closeEsc=String(r2(num(res.v.amt)));a.closeDate=res.v.date;ieYear=res.v.date.slice(0,4);save();toast('Saved. '+money(num(a.closeEsc))+' counts toward escrow for '+ieYear+'.',undo)}
+ a.closeEsc=String(r2(num(res.v.amt)));a.closeDate=res.v.date;ieYear=res.v.date.slice(0,4);ieOpen.add(a.id);save();toast('Saved. '+money(num(a.closeEsc))+' counts toward escrow for '+ieYear+'.',undo)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-close]');if(b)closingEscrow(b.dataset.close)});
 const pastPay=()=>{const d=new Date(today().getFullYear(),today().getMonth()-1,1);payEntry({date:iso(d)},'add')};
 /* reads the usual labels on a mortgage statement; the box that follows lets you correct them */
