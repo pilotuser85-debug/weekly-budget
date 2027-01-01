@@ -598,8 +598,9 @@ async function askInBal(list,subNow){const L=list.filter(typedToday);if(!L.lengt
  const result=banks.map(a=>{const now=num(a.balance),after=r2(now-sum(L.filter(o=>o.bank===a.id)));return `<p><b>Yes:</b> ${name(a)} stays at ${money(now)}.<br><b>No:</b> ${pend?`it is held as pending until it clears.`:`${name(a)} goes down to ${money(after)}.`}</p>`}).join('');
  const r=await dialog({title:many?'Has your bank already taken these?':'Has your bank already taken this?',ok:'Yes, already taken',extra:[pend?'No, still pending':'No, subtract it now'],body:`<p>${L.length>3?L.length+' payments, '+money(sum(L)):L.map(o=>esc(o.name)+' <b>'+money(o.amt)+'</b>').join('<br>')}</p>${result}`});
  return r?r.extra!==0:null}
-/* how much a payment lowers a card or loan: the payment less that period's interest */
-const payDown=(a,bal,amt)=>{const i=num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;return Math.min(bal,amt-i)};
+/* how much a payment lowers a balance. A card drops by the whole payment, since its interest is added
+   later on the statement. A loan payment covers that period's interest first. */
+const payDown=(a,bal,amt)=>{if(a.type==='credit')return Math.min(bal,amt);const i=num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;return Math.min(bal,amt-i)};
 /* A card or loan balance typed today may already include the payment being ticked, so ask.
    Returns the keys that are already included, or null if cancelled. */
 async function askInCard(list){const day=iso(today()),groups=new Map();
