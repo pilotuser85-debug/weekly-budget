@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Weekly Budget</title>
-<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/satoshi.css" onerror="this.onerror=null;this.href='https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap'">
 <style>
 :root{--bg:#f4f2ee;--surface:#fff;--text:#1d2320;--muted:#6b716d;--border:#dedad2;--accent:#1f6f5c;--neg:#b3372e;--pos:#1f7a45;--warn:#b7791f;
 --cardW:260px;--cardColor:#ffffff;--cardAlpha:1;}
@@ -362,7 +362,7 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
  <div class="form"><button class="b" id="syncNow">Sync now</button><button class="b" id="syncOff">Turn off sync</button></div>
  <p class="note" id="syncStat"></p></div></div></details>
  <details class="sd" data-t="Save &amp; restore"><summary>Save &amp; restore</summary><div class="sdb">
- <div class="form"><button class="b" id="exp">Export backup</button><button class="b" id="sampleBtn">Load sample data</button><button class="b" id="cleanBtn">Clean up payment history</button><label>Restore from file<input type="file" id="impFile" accept=".json"></label><button class="b" id="reset" style="color:var(--neg)">Clear all data</button></div></div></details>
+ <div class="form"><button class="b" id="exp">Export backup</button><button class="b" id="sampleBtn">Load sample data</button><button class="b" id="cleanBtn">Clean up payment history</button><label>Restore from file<input type="file" id="impFile" accept=".json"></label><button class="b" id="reset" style="color:var(--neg)">Clear all data</button></div><div id="sfList"></div></div></details>
  <details class="sd" data-t="Setup"><summary>Setup</summary><div class="sdb"><p><button class="b" id="wizBtn">Run setup wizard again</button></p></div></details>
 </div></section>
 </main>
@@ -370,6 +370,7 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
 /*STORE*/
 const KEY='weeklyBudget.v1';
 const store={get:()=>{try{return localStorage.getItem(KEY)}catch(e){return null}},set:v=>{try{localStorage.setItem(KEY,v);return true}catch(e){return false}}};
+const fstore={get:()=>{try{return JSON.parse(localStorage.getItem('weeklyBudget.safety')||'[]')}catch(e){return[]}},set:v=>{try{localStorage.setItem('weeklyBudget.safety',JSON.stringify(v));return true}catch(e){return false}}};
 const sstore={get:()=>{try{return JSON.parse(localStorage.getItem('weeklyBudget.sync')||'{}')}catch(e){return{}}},set:v=>{try{localStorage.setItem('weeklyBudget.sync',JSON.stringify(v))}catch(e){}}};
 /*ENDSTORE*/
 const CATS=['Housing','Utilities','Bill','Insurance','Vehicle','Food','Debt','Subscriptions','Savings','Other'];
@@ -399,6 +400,19 @@ function stampBalances(prevText){try{const o=JSON.parse(prevText),old=new Map((o
  const moved=id=>JSON.stringify(Object.entries(o.paid||{}).filter(([k,r])=>r.acct===id))!==JSON.stringify(Object.entries(S.paid).filter(([k,r])=>r.acct===id));
  S.accounts.forEach(a=>{if(a.type==='bank')return;const p=old.get(a.id);if(!p||(num(p.balance)!==num(a.balance)&&!moved(a.id))){a.balAt=iso(today());a.balT=Date.now()}})}catch(e){}}
 let restoring=false;
+/* the last three copies taken just before something replaces everything; unlike Undo they survive closing the app */
+const isLockedCopy=t=>t.startsWith('{"enc"');
+async function safetyCopy(why){
+ if(S.sample||!(S.accounts.length||S.bills.length))return true;
+ await pq;const data=lock.key?await encryptState(JSON.stringify(S)):JSON.stringify(S),c={t:Date.now(),why,data};
+ const ok=fstore.set([c,...fstore.get()].slice(0,3))||fstore.set([c]);
+ if(!ok)toast('Could not save a safety copy, so nothing changed. Export a backup first.');else renderSafety();
+ return ok}
+function renderSafety(){const el=$('#sfList');if(!el)return;const L=fstore.get();
+ el.innerHTML='<p class="note">'+(L.length?'Safety copies, saved on this device just before something replaced everything:':'A safety copy is saved on this device before Clear all data, restoring a file or loading sample data.')+'</p>'+L.map((c,i)=>`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0"><span style="flex:1;min-width:180px">Before ${esc(c.why)}, ${esc(fmtT(c.t))}</span><button class="b sfBack" data-i="${i}">Bring back</button></div>`).join('')}
+document.addEventListener('click',async e=>{const b=e.target.closest('.sfBack');if(!b)return;const c=fstore.get()[+b.dataset.i];if(!c)return;
+ if(!(await confirmBox('Replace what is on this device with the copy from '+fmtT(c.t)+'?','Bring back')))return;
+ loadState(c.data,'bringing back a copy').then(ok=>ok&&toast('Safety copy brought back.')).catch(restoreMsg)});
 function save(){if(dataOf(JSON.stringify(S))!==dataOf(lastSnap)){if(!restoring)stampBalances(lastSnap);logChange(lastSnap);S.edited=new Date().toISOString();const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now}lastSnap=JSON.stringify(S);persist();render();schedSync();schedRem()}
 function restoreSnap(t){const keep={};VIEWKEYS.forEach(k=>{if(k!=='edited'&&S[k]!==undefined)keep[k]=S[k]});S=Object.assign(normalize(JSON.parse(t)),keep);lastSnap=JSON.stringify(S);lastT=0;initForms();persist();render()}
 function undo(){if(!undoSt.length)return;redoSt.push(JSON.stringify(S));restoreSnap(undoSt.pop())}
@@ -820,7 +834,7 @@ async function setPassword(){const changing=!!lock.key;
  if(changing&&!(await verifyPw(v.old))){toast('Current password is wrong.');return}
  if(v.p1.length<8){toast('Use at least 8 characters.');return}
  if(v.p1!==v.p2){toast('Passwords do not match.');return}
- const salt=crypto.getRandomValues(new Uint8Array(16));lock.key=await deriveKey(v.p1,salt);lock.salt=salt;persist();await pq;render();armIdle();toast('Password set. Your data is now encrypted.')}
+ const salt=crypto.getRandomValues(new Uint8Array(16));lock.key=await deriveKey(v.p1,salt);lock.salt=salt;persist();await pq;fstore.set(await Promise.all(fstore.get().map(async c=>isLockedCopy(c.data)?c:{...c,data:await encryptState(c.data)})));render();armIdle();toast('Password set. Your data is now encrypted.')}
 async function verifyPw(pw){await pq;try{const env=JSON.parse(store.get());await decryptWith(await deriveKey(pw,unb64(env.salt)),env);return true}catch(e){return false}}
 async function removePassword(){const r=await dialog({title:'Remove password',body:'<p>Your data will be stored without encryption.</p><label>Current password<input name=old type=password></label>',ok:'Remove password'});if(!r)return;
  if(!(await verifyPw(r.v.old))){toast('Current password is wrong.');return}lock.key=null;persist();render();toast('Password removed.')}
@@ -829,7 +843,7 @@ function unlockFlow(env){locked=true;return new Promise(res=>{
  document.body.append(o);const pw=o.querySelector('#lkPw');pw.focus();
  const go=async()=>{try{const salt=unb64(env.salt),key=await deriveKey(pw.value,salt);const text=await decryptWith(key,env);S=normalize(JSON.parse(text));lock.key=key;lock.salt=salt;locked=false;o.remove();res(true)}catch(e){o.querySelector('#lkErr').textContent='Wrong password. Try again.';pw.select()}};
  o.querySelector('#lkGo').onclick=go;pw.onkeydown=e=>{if(e.key==='Enter')go()};
- o.querySelector('#lkReset').onclick=async()=>{if(await confirmBox('The only option if you forgot the password is to erase all data and start over. Erase everything?','Erase everything')){S=normalize({});lock.key=null;locked=false;store.set(JSON.stringify(S));o.remove();res(true)}};
+ o.querySelector('#lkReset').onclick=async()=>{if(await confirmBox('The only option if you forgot the password is to erase all data and start over. Erase everything?','Erase everything')){fstore.set([]);S=normalize({});lock.key=null;locked=false;store.set(JSON.stringify(S));o.remove();res(true)}};
 })}
 let idleT=null;
 function armIdle(){clearTimeout(idleT);if(lock.key&&num(S.lockMin)>0)idleT=setTimeout(lockNow,num(S.lockMin)*60000)}
@@ -1388,7 +1402,7 @@ async function wizard(){
   if(!r){if(!i){S.wizDone=true;save();return}i--;
    /* going back reopens the last thing saved on that step so it can be fixed */
    const k=steps[i].k;if(k&&got[k].length&&!Object.entries(cur[k]||{}).some(([n,x])=>n!=='f'&&n!=='inc'&&x!==''))cur[k]=got[k].pop().raw;continue}
-  if(!st.k&&r.extra===0){S=normalize(loadSample());S.simple=true;lastSnap=JSON.stringify(S);initForms();goToday(false);persist();render();setTimeout(tour,500);return}
+  if(!st.k&&r.extra===0){if(!(await safetyCopy('loading sample data')))return;S=normalize(loadSample());S.simple=true;lastSnap=JSON.stringify(S);initForms();goToday(false);persist();render();setTimeout(tour,500);return}
   cur[key]=r.v;
   if(!st.k){i++;continue}
   const v=r.v,typed=Object.entries(v).some(([n,x])=>n!=='f'&&n!=='inc'&&x!=='');
@@ -1424,8 +1438,10 @@ function lineChart(pts,color,fmtX){if(pts.length<2)return'';const W0=600,H=130,p
  const lo=pts.reduce((a,p,i)=>p.v<pts[a].v?i:a,0);
  return `<svg class="chart" viewBox="0 0 ${W0} ${H+16}" preserveAspectRatio="none"><line x1="0" x2="${W0}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--border)"/><polyline fill="none" stroke="${color}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((p,i)=>X(i).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}"/><circle cx="${X(lo)}" cy="${Y(pts[lo].v)}" r="5" fill="var(--neg)"/></svg><div class="note">Lowest: ${money(pts[lo].v)} (${esc(pts[lo].x)}) - highest: ${money(Math.max(...pts.map(p=>p.v)))}</div>`}
 /* Banks that money has come out of this week, with what is left in each after its bills still to pay */
-function pulledThisWeek(w){const a=iso(w.start),b=iso(w.end),out={},main=(mainBank()||{}).id,inWk=d=>d>=a&&d<=b,keys=new Set(w.bills.map(x=>x.key));
- Object.entries(S.paid).forEach(([k,r])=>{const id=r.bank||r.inBank||r.pend;if(id&&(keys.has(k)||inWk(r.d||'')))out[id]=(out[id]||0)+num(r.bank?r.bankAmt:r.inBank?r.inAmt:r.pendAmt)});
+function pulledThisWeek(w){const a=iso(w.start),b=iso(w.end),out={},main=(mainBank()||{}).id,inWk=d=>d>=a&&d<=b,keys=new Set(w.bills.map(x=>x.key)),now=iso(today());
+ /* spending entries are added from the log below, so leave out their payment records */
+ const logged=new Set(S.spendLog.filter(x=>x.bank&&inWk(x.date||'')&&x.date<=now).map(x=>'s'+x.id+'|'+x.date));
+ Object.entries(S.paid).forEach(([k,r])=>{const id=r.bank||r.inBank||r.pend;if(id&&keys.has(k)&&!logged.has(k))out[id]=(out[id]||0)+num(r.bank?r.bankAmt:r.inBank?r.inAmt:r.pendAmt)});
  S.spendLog.forEach(x=>{if(x.bank&&inWk(x.date||'')&&x.date<=iso(today()))out[x.bank]=(out[x.bank]||0)+num(x.amount)});
  const own=bankOwn(w,'rem');
  return S.accounts.filter(x=>x.type==='bank'&&out[x.id]>0).map(x=>({id:x.id,name:x.name||'Bank account',out:r2(out[x.id]),left:r2(own?own[x.id]:w.live?w.live.left:w.rem)}))}
@@ -1472,6 +1488,7 @@ function loadSample(){const t=today(),y=t.getFullYear(),m=t.getMonth(),dt=d=>iso
  bills:[['Rent',1200,1,'Housing'],['Electric',95,12,'Utilities',1],['Internet',60,20,'Utilities'],['Phone',45,9,'Utilities'],['Car insurance',110,25,'Insurance'],['Streaming',15,22,'Subscriptions']].map(([n,a,d,c,v])=>({id:uid(),name:n,amount:String(a),date:dt(d),freq:'monthly',cat:c,bank:k1,varies:!!v}))};
  return o}
 async function sampleData(){if((S.accounts.length||S.bills.length)&&!(await confirmBox('Loading sample data replaces everything you have entered. Continue?','Replace')))return;
+ if(!(await safetyCopy('loading sample data')))return;
  S=normalize(loadSample());lastSnap=JSON.stringify(S);initForms();goToday(false);persist();render();toast('Sample data loaded. Use Clear all data in Settings when done.')}
 async function tour(){let st=[['Home','What is left this week, your balances, and the bills coming due. Tick a bill here when you pay it. Balances, Debt and Goals, and Insights hold the rest.'],['Weekly','One card per week with pay, bills and what is left. Drag a bill to another week, or tap a bill to mark it paid, move it or change its amount.'],['Year Overview','All twelve months at a glance, so you can see which weeks run tight.'],['Accounts and Bills','Add or import banks, cards, loans and bills here. Open Menu at the top right for Settings, Help and Undo. The + button adds a bill or spending.']];
  if(S.simple)st=[['Home','What is left this week, what is due next and your balances. Tick a bill when you pay it.'],['Weekly','One card per week. Tap a bill to mark it paid, move it or change its amount.'],['Add and More','Add puts in a bill, spending or an account. More has everything else, including the full view.']];
@@ -1546,6 +1563,7 @@ document.addEventListener('drop',async e=>{const w=e.target.closest&&e.target.cl
 $('#searchBtn').onclick=()=>{document.body.classList.toggle('gsopen');if(document.body.classList.contains('gsopen'))$('#gs').focus()};$('#gs').addEventListener('blur',()=>setTimeout(()=>{if(!$('#gs').value)document.body.classList.remove('gsopen')},200));
 $('#helpBtn').onclick=()=>helpDialog().then(r=>{if(r&&r.extra===0)tour()});$('#logBtn').onclick=logDialog;$('#sampleBtn').onclick=sampleData;$('#cleanBtn').onclick=cleanHistory;
 function initForms(){
+ renderSafety();
  document.querySelectorAll('[data-s]').forEach(el=>{const k=el.dataset.s;
   const inv=el.hasAttribute('data-inv');if(el.type==='checkbox')el.checked=inv?!S[k]:!!S[k];else el.value=S[k];
   el.oninput=el.onchange=()=>{
@@ -1651,10 +1669,11 @@ $('#csvBtn').onclick=()=>{const ws=W.filter(w=>wD(w).getFullYear()==S.year&&wD(w
   w.bills.forEach(b=>rows.push([...base,b.nodate?'':iso(b.d),b.name,b.cat,b.amt.toFixed(2),S.paid[b.key]?'Yes':'No',...tail]))});
  dl(`budget-${S.year}-${String(S.month+1).padStart(2,'0')}.csv`,rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv');toast('Exported. Open the file in Excel.')};
 $('#exp').onclick=async()=>{await pq;dl('weekly-budget-backup.json',lock.key?store.get():JSON.stringify(S,null,1),'application/json')};
-async function loadState(t){let j=JSON.parse(t);
+async function loadState(t,why){let j=JSON.parse(t);
  if(j&&j.enc){const r=await dialog({title:'Password protected backup',body:'<label>Password for this backup<input name="pw" type="password"></label>',ok:'Open'});if(!r)return false;
   try{j=JSON.parse(await decryptWith(await deriveKey(r.v.pw,unb64(j.salt)),j))}catch(e){throw new Error('Wrong password')}}
  if(!j||!Array.isArray(j.accounts)||!Array.isArray(j.bills))throw new Error('Not a budget backup');
+ if(!(await safetyCopy(why||'restoring a file')))return false;
  S=normalize(j);initForms();restoring=true;try{save()}finally{restoring=false}return true}
 
 /* ---- encrypted sync through a Google Drive file ---- */
@@ -1726,7 +1745,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 const restoreMsg=x=>toast(x.message==='Wrong password'?'Wrong password.':'That file could not be read.');
 $('#impFile').onchange=e=>{e.target.files[0]?.text().then(t=>loadState(t).then(ok=>ok&&toast('Backup restored.'))).catch(restoreMsg)};
-$('#reset').onclick=async()=>{if(await confirmBox('Clear ALL accounts, bills and settings? Export a backup first if you want to keep a copy.','Clear everything')){S=normalize({});initForms();save()}};
+$('#reset').onclick=async()=>{if(await confirmBox('Clear ALL accounts, bills and settings? Export a backup first if you want to keep a copy.','Clear everything')){if(!(await safetyCopy('clearing all data')))return;S=normalize({});initForms();save()}};
 /* desktop-only backup controls */
 if(window.api){$('#backupSec').style.display='block';
  const refresh=()=>api.getConfig().then(c=>{$('#abOn').checked=c.autoBackup;$('#abDir').value=c.backupDir;$('#abMirror').value=c.mirrorDir||'';$('#abTray').checked=!!c.closeToTray;$('#abStart').checked=!!c.startup});refresh();

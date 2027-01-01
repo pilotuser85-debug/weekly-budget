@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Checks run before every release. All data here is made up.
+Needs: pip install playwright && playwright install chromium, and Node."""
+import datetime,json,pathlib,subprocess,sys
+from playwright.sync_api import sync_playwright
+
+ROOT=pathlib.Path(__file__).resolve().parent.parent
+NOW=datetime.datetime(2027,1,1,10,0)   # a Friday, the first day of a week
+DATA={"wizDone":True,"simple":False,"startDate":"2026-12-25","trackFrom":"2027-01-01","pay":"1000","payFreq":"weekly","payDow":"5","weekStart":5,"auto":False,
+ "accounts":[{"id":"chk","type":"bank","name":"Checking","balance":"1500"},{"id":"sav","type":"bank","name":"Savings","balance":"200"},
+  {"id":"card","type":"credit","name":"Card","balance":"500","limit":"2000","apr":"20","payment":"50","dueDay":"6","freq":"monthly","bank":"chk"},
+  {"id":"loan","type":"loan","name":"Loan","balance":"3000","apr":"6","payment":"100","dueDay":"5","freq":"monthly","endDate":"2029-01-05","bank":"chk"}],
+ "bills":[{"id":"rent","name":"Rent","amount":"400","date":"2027-01-04","freq":"monthly","cat":"Housing","bank":"chk"},
+  {"id":"old","name":"Old bill","amount":"300","date":"2026-12-28","freq":"once","cat":"Other","bank":"chk"}]}
+HELPERS="""()=>{window.T={wk:()=>W.find(w=>w.start<=today()&&today()<addD(w.start,7)),acct:id=>S.accounts.find(a=>a.id===id),bal:()=>['card','chk'].map(id=>T.acct(id).balance),
+ item(id){const o=occurrences(pd('2026-12-25'),pd('2027-01-08')).find(o=>o.acct===id||o.src==='b'+id||o.name.startsWith(id));OCC[o.key]=o;return o},
+ out(){return (pulledThisWeek(T.wk()).find(x=>x.id==='chk')||{}).out||0}}}"""
+results=[];errors=[]
+def check(name,got,want):
+    ok=got==want;results.append(ok);print(('ok   ' if ok else 'FAIL ')+name+('' if ok else f': got {got!r}, wanted {want!r}'))
+
+def fresh(browser,width=1366):
+    ctx=browser.new_context(viewport={'width':width,'height':850});pg=ctx.new_page()
+    pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.route('http*://**',lambda r:r.abort())
+    pg.clock.set_fixed_time(NOW)
+    pg.add_init_script("if(!localStorage.getItem('weeklyBudget.v1'))localStorage.setItem('weeklyBudget.v1',%s)"%json.dumps(json.dumps(DATA)))
+    pg.goto((ROOT/'index.html').as_uri());ready(pg);return ctx,pg
+def ready(pg):
+    pg.wait_for_function("()=>typeof S!=='undefined'&&S.accounts.length>=0&&typeof W!=='undefined'&&document.querySelector('nav button.on')")
+    pg.wait_for_timeout(700);pg.evaluate(HELPERS);clear(pg)
+def clear(pg): pg.evaluate("()=>document.querySelectorAll('.ov,.toast').forEach(e=>e.remove())")
+def J(pg,s):
+    r=pg.evaluate(s);pg.wait_for_timeout(40);return r
+def press(pg,sel):
+    pg.click(sel);pg.wait_for_timeout(300)
+
+with sync_playwright() as p:
+    import os
+    b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM') or None)
+    for width in (1366,380):
+        ctx,pg=fresh(b,width);bad=[]
+        for sid in J(pg,"()=>[...document.querySelectorAll('.sec')].map(s=>s.id)"):
+            J(pg,f"()=>showSec('{sid}')");clear(pg)
+            if J(pg,"()=>document.documentElement.scrollWidth-innerWidth")>1: bad.append(sid+' too wide')
+            if J(pg,"()=>/NaN|undefined|Invalid Date|\\[object/.test(document.body.innerText)"): bad.append(sid+' bad text')
+        check(f'every screen at {width}px',bad,[]);ctx.close()
+
+    ctx,pg=fresh(b)
+    J(pg,"()=>togglePaid(T.item('card').key,true)");check('ticking lowers card and bank',J(pg,"()=>T.bal()"),['450','1450'])
+    J(pg,"()=>togglePaid(T.item('card').key,false)");check('unticking puts both back',J(pg,"()=>T.bal()"),['500','1500'])
+    J(pg,"()=>togglePaid(T.item('card').key,true)")
+    J(pg,"()=>{T.acct('card').balance='800';T.acct('chk').balance='900';balTyped(T.acct('chk'));save()}")
+    J(pg,"()=>togglePaid(T.item('card').key,false)");check('untick keeps balances typed afterwards',J(pg,"()=>T.bal()"),['800','900']);ctx.close()
+
+    ctx,pg=fresh(b)
+    J(pg,"()=>togglePaid(T.item('Old bill').key,true)");check('old week payment is not "taken out this week"',J(pg,"()=>T.out()"),0)
+    J(pg,"()=>recordSpend({date:iso(today()),amount:'20',cat:'Other',note:'x',bank:'chk'})");check('spending is counted once',J(pg,"()=>T.out()"),20)
+    J(pg,"()=>{T.acct('chk').balance='700';balTyped(T.acct('chk'));save()}")
+    J(pg,"()=>{const x=S.spendLog[0],u=unSpend(x.id);paySpend(x,u.kept);save()}");check('editing spending keeps a typed balance',J(pg,"()=>T.acct('chk').balance"),'700');ctx.close()
+
+    ctx,pg=fresh(b)
+    J(pg,"()=>{paydayCheck(T.wk().wi)}");pg.wait_for_selector('.ov');J(pg,"()=>T.acct('card').balAt=iso(today())")
+    pg.fill('.ov input[name=pay]','1');pg.check('.ov label:has-text("Card") input');press(pg,'.ov [data-ok]')
+    asked=pg.locator('.ov').count()
+    if asked: press(pg,'.ov [data-c]')
+    check('cancelled check-in changes nothing',[J(pg,"()=>S.weekPay[T.wk().wi]||null"),J(pg,"()=>Object.keys(S.paid).length"),J(pg,"()=>T.bal()")],[None,0,['500','1500']]);ctx.close()
+
+    ctx,pg=fresh(b)
+    J(pg,"async()=>{const c=JSON.parse(JSON.stringify(S));c.accounts[2].balance='123';await loadState(JSON.stringify(c))}")
+    check('restore does not mark balances as typed today',J(pg,"()=>S.accounts.filter(a=>a.balAt).length"),0)
+    check('restore saves a safety copy',J(pg,"()=>fstore.get().map(c=>c.why)"),['restoring a file'])
+    J(pg,"()=>{showSec('settings')}");J(pg,"()=>document.querySelector('#reset').click()");pg.wait_for_selector('.ov');press(pg,'.ov [data-ok]')
+    check('clear all data clears',J(pg,"()=>S.accounts.length"),0)
+    pg.reload();ready(pg)
+    check('safety copy survives closing the app',J(pg,"()=>fstore.get().map(c=>c.why)"),['clearing all data','restoring a file'])
+    J(pg,"()=>showSec('settings')");press(pg,'#setList [data-g="Backup and sync"]')
+    press(pg,'.sfBack >> nth=0');press(pg,'.ov [data-ok]')
+    check('bring back restores everything',J(pg,"()=>[S.accounts.length,T.acct('card').balance]"),[4,'123'])
+    J(pg,"()=>{sampleData()}");pg.wait_for_selector('.ov');press(pg,'.ov [data-ok]')
+    check('sample data saves a safety copy first',J(pg,"()=>[S.sample===true,fstore.get()[0].why,fstore.get().length]"),[True,'loading sample data',3]);ctx.close()
+
+    ctx,pg=fresh(b)
+    J(pg,"async()=>{await safetyCopy('a test')}")
+    J(pg,"()=>{setPassword()}");pg.wait_for_selector('.ov');pg.fill('.ov input[name=p1]','password123');pg.fill('.ov input[name=p2]','password123');press(pg,'.ov [data-ok]');pg.wait_for_timeout(1500)
+    check('setting a password locks safety copies too',J(pg,"()=>fstore.get().map(c=>isLockedCopy(c.data))"),[True]);ctx.close()
+
+    ctx,pg=fresh(b)
+    J(pg,"()=>{let file='';window.W_=0;SY.avail=()=>true;SY.info=async()=>'x';SY.read=async()=>file;SY.write=async t=>{file=t;window.W_++};sstore.set({pw:'password123'})}")
+    J(pg,"async()=>{S.edited='2027-01-01T10:00:00.000Z';await syncNow(false)}")
+    J(pg,"()=>{S=normalize({});initForms();save();S.edited='2027-01-01T11:00:00.000Z';syncNow(false)}");pg.wait_for_selector('.ov',timeout=20000)
+    check('cleared device asks before erasing the sync file',J(pg,"()=>window.W_"),1)
+    press(pg,'.ov [data-ok]');pg.wait_for_timeout(1500);check('and can bring everything back',J(pg,"()=>S.accounts.length"),4);ctx.close()
+    b.close()
+
+check('no page errors',errors,[])
+n=subprocess.run(['node',str(ROOT/'tests'/'main_test.js')]).returncode
+check('Windows backup and window guards',n,0)
+print(f'{sum(results)}/{len(results)} checks passed')
+sys.exit(0 if all(results) else 1)
