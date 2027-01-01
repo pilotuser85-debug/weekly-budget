@@ -246,7 +246,7 @@ body.simple #fab,body.simple #fabd,body.simple:not(.gsopen) #gsw,body.simple #se
  <p class="muted">Each goal is set aside every week as a line in the weekly cards and stops once the target is reached. Tick it as paid to count it toward progress.</p></div></details>
 <details class="sd" data-t="Spending log"><summary>Spending log</summary><div class="sdb">
  <p class="note">Log everyday spending (groceries, fuel, and so on). Entries count against the week they fall in and against category limits.</p>
- <div class="form" id="spForm"><label>Date<input name="date" type="date"></label><label>Amount<input name="amount" type="number" step="0.01"></label><label>Category<select name="cat" id="spCat"></select></label><label>Repeats<select name="freq"><option value="none">One time</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option></select></label><label>Note<input name="note"></label><button class="b p" id="addSp">Add</button></div>
+ <div class="form" id="spForm"><label>Date<input name="date" type="date"></label><label>Amount<input name="amount" type="number" step="0.01"></label><label>Category<select name="cat" id="spCat"></select></label><label>Paid from<select name="bank" id="spBank"></select></label><label>Repeats<select name="freq"><option value="none">One time</option><option value="weekly">Every week</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option></select></label><label>Note<input name="note"></label><button class="b p" id="addSp">Add</button></div>
  <div id="spTable" class="tw"></div></div></details>
  <details class="sd" data-t="Bulk edit"><summary>Bulk edit</summary><div class="sdb"><button class="b" id="bulkBtn">Change many bills or accounts at once</button> <button class="b" id="copyBtn">Copy a month</button> <button class="b" id="raiseBtn">Record a pay raise</button></div></details>
 </section>
@@ -478,7 +478,7 @@ function rawOcc(a,b){
  S.extraPay.forEach(x=>{if(!x.date||!num(x.amount))return;const d=pd(x.date);if(d<a||d>=b)return;const ac=S.accounts.find(z=>z.id===x.target),bl=S.bills.find(z=>z.id===x.target);if(!ac&&!bl)return;
   if(ac)out.push({src:'x'+x.id,name:'Extra payment: '+ac.name,amt:num(x.amount),d,cat:'Debt',kind:ac.type==='loan'?'loan':'card',acct:ac.id,last4:ac.last4||'',bank:x.bank||ac.bank||'',extraId:x.id});
   else out.push({src:'x'+x.id,name:'Extra payment: '+bl.name,amt:num(x.amount),d,cat:bl.cat||'Other',kind:'bill',last4:bl.last4||'',bank:x.bank||bl.bank||'',extraId:x.id})});
- out.forEach(o=>{if(o.kind!=='bill'||!o.bank)return;const c=S.accounts.find(x=>x.id===o.bank&&x.type==='credit');if(c)Object.assign(o,{kind:'charge',noncash:true,acct:c.id,bank:'',onCard:c.name||'credit card'})});
+ out.forEach(o=>{if((o.kind!=='bill'&&o.kind!=='spend')||!o.bank)return;const c=S.accounts.find(x=>x.id===o.bank&&x.type==='credit');if(c)Object.assign(o,{kind:'charge',noncash:true,acct:c.id,bank:'',onCard:c.name||'credit card'})});
  return out;
 }
 /* A credit card with a $0 balance and no weekly spending has nothing to pay until a balance is entered again. Ticked payments stay as history. */
@@ -632,7 +632,7 @@ function applyPaid(o,auto,inBal,inCard){
  const rec={d:iso(today()),t:Date.now(),amt:o.amt,name:o.name,due:iso(o.d)};if(auto)rec.auto=true;
  const a=o.acct?S.accounts.find(x=>x.id===o.acct):null;
  /* a card or loan balance entered after the due date already includes that payment */
- const since=a&&(a.balAt||S.trackFrom),counted=o.kind!=='charge'&&!!a&&(!!inCard||(!!since&&iso(o.d)<since));
+ const since=a&&(a.balAt||S.trackFrom),counted=!!a&&(o.kind==='charge'?o.src[0]==='s'&&!!inCard:!!inCard||(!!since&&iso(o.d)<since));
  if(counted){rec.red=0;rec.acct=a.id}
  else if(a){const bal=num(a.balance);
   if(o.kind==='charge'){a.balance=String(r2(bal+o.amt));rec.red=-o.amt;rec.acct=a.id}
@@ -926,7 +926,7 @@ function renderWeeks(){
   ${w.vas.map(v=>`<div class="row va"><span>VA benefits (${fmt(v.date)})${v.changed?` <span class=note>(${v.amt?'changed':'skipped'})</span>`:''} <button class="b vaed" data-act="vaed" data-k="${v.key}">Change</button></span><span>${signed(v.amt)}</span></div>${vaWaiting(v)?`<div class="row va"><span class="note">Not added to your bank yet</span><button class="b vaed" data-act="vaask" data-k="${v.key}">Add to bank</button></div>`:vaDone(v.key)?'<div class="row va"><span class="note">In your bank balance</span></div>':''}`).join('')}
   ${extraRows(w)}
   <div class="row t"><span>Money you'll have</span><span>${money(w.expected)}</span></div>
-  ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||(b.kind==='charge'&&!b.onCard)?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':'<b class="dy">'+dayLbl(b.d)+'</b> '}${esc(b.name).replace(/\//g,'/<wbr>')}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.onCard?'On '+esc(b.onCard)+' (not from bank)':b.noncash?'Card charge (not cash)':b.amt<0?'Income':esc(b.cat)}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class="ba${b.amt<0?' pos':''}">${b.amt<0?'+'+money(-b.amt):money(b.amt)}</span>${b.nodate?'<span></span>':`<button type=button class=chg-link data-bill="${esc(b.key)}" aria-label="Change ${esc(b.name)}">Change</button>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
+  ${wkNote(w)}<div class="bills${w.bills.length>=10?' scr':''}">${w.bills.length?w.bills.map(b=>{const p=!!S.paid[b.key];const od=!p&&!b.noncash&&b.kind!=='goal'&&b.d<today()&&(!S.trackFrom||b.d>=pd(S.trackFrom));return `<div class="bl ${p?'paid':od?'od':(!b.nodate&&!b.noncash&&b.d>=today()&&b.d<addD(today(),4))?'soon':''}" ${b.nodate||b.kind==='goal'||(b.kind==='charge'&&!b.onCard)?'':'draggable="true"'} data-k="${esc(b.key)}"><input type=checkbox class=pk data-k="${esc(b.key)}" ${p?'checked':''} aria-label="Mark paid"><div class=bn><span>${b.nodate?'':'<b class="dy">'+dayLbl(b.d)+'</b> '}${esc(b.name).replace(/\//g,'/<wbr>')}${b.moved?' *':''}${b.adj?' (adjusted)':''}</span><small class=tag>${b.onCard?'On '+esc(b.onCard)+' (not from bank)':b.noncash?'Card charge (not cash)':b.amt<0?'Income':esc(b.cat)+(b.kind==='spend'&&b.bank?' - from '+esc((S.accounts.find(x=>x.id===b.bank)||{}).name||'bank'):'')}${b.last4?' - acct ...'+esc(b.last4):''}${od?' - <b class=neg>Overdue</b>':''}</small></div><span class="ba${b.amt<0?' pos':''}">${b.amt<0?'+'+money(-b.amt):money(b.amt)}</span>${b.nodate?'<span></span>':`<button type=button class=chg-link data-bill="${esc(b.key)}" aria-label="Change ${esc(b.name)}">Change</button>`}</div>`}).join(''):'<div class=row><span>No bills this week</span></div>'}</div>${w.bills.length>=10?'<div class="note scrh">Scroll the list to see all '+w.bills.length+' bills</div>':''}
   ${(()=>{const pn=r2(w.total-w.prev-w.va-w.extraT);return `<div class="row pn"><span><b>Pay needed</b>${pn>0?'':' <span class=note>(already covered)</span>'}</span><span class="${pn>0?'neg':'pos'}"><b>${money(Math.max(0,pn))}</b></span></div>`})()}
   <div class=row><span>Total bills</span><span class="${w.total<0?'pos':'neg'}">${money(w.total)}</span></div>
   ${w.paidT>0?`<div class=row><span>Still to pay</span><span>${money(w.total-w.paidT)}</span></div>`:''}
@@ -959,12 +959,31 @@ async function stopPending(){
   delete v.pend;delete v.pendAmt});
  off();toast(money(took)+' taken off. Checked items now lower the balance right away.',undo)}
 /* Spending dated today or earlier has already happened: record it as paid. */
-function unSpend(id){let had=false;const kept=new Map();Object.keys(S.paid).filter(k=>k.startsWith('s'+id+'|')).forEach(k=>{const r=S.paid[k],bk=r.bank&&S.accounts.find(z=>z.id===r.bank);if(bk){if(typedSince(bk,r))kept.set(bk.id,bk.name);else bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}delete S.paid[k];had=true});return had&&{kept}}
-function paySpend(x,kept){if((x.freq||'none')!=='none'||x.unlisted||!x.date||x.date>iso(today())||x.date<iso(weekStartOf(pd(S.startDate||iso(today())))))return null;const d=pd(x.date),o=occurrences(d,addD(d,1)).find(z=>z.src==='s'+x.id);if(!o)return null;applyPaid(o,false,!!kept&&kept.has(o.bank));return S.paid[o.key]}
-function recordSpend(v,taken){v.id=uid();S.spendLog.push(v);const r=paySpend(v);if(taken&&r&&r.pend){const b=S.accounts.find(z=>z.id===r.pend);if(b){b.balance=String(r2(num(b.balance)-num(r.pendAmt)));r.bank=b.id;r.bankAmt=r.pendAmt;delete r.pend;delete r.pendAmt}}save();const bk=r&&S.accounts.find(z=>z.id===(r.bank||r.pend));
- toast(!bk?'Spending added.':r.pend?'Spending added. It waits on Home until you tap Cleared.':'Spending added and taken off '+bk.name+'.',undo)}
-async function spendDialog(){const b=banks(),def=(b.find(a=>/check/i.test(a.name||''))||b[0]||{}).id||'';
- const q=await dialog({title:'I spent money',body:`<label>Amount<input name="a" type="number" step="0.01" inputmode="decimal"></label><label>Category<select name="c">${$('#spCat').innerHTML}</select></label><label>Note<input name="n"></label><label>Date<input name="d" type="date" value="${iso(today())}"></label>${b.length?`<label>Paid from<select name="bank">${b.map(a=>`<option value="${esc(a.id)}" ${a.id===def?'selected':''}>${esc(a.name)}</option>`).join('')}<option value="">Don't change a bank balance</option></select></label>`:''}${S.pendingOn&&b.length?'<label class="ck"><input type="checkbox" name="tk" checked> My bank has already taken it</label>':''}`});
+function unSpend(id){let had=false;const kept=new Map();Object.keys(S.paid).filter(k=>k.startsWith('s'+id+'|')).forEach(k=>{const r=S.paid[k],bk=r.bank&&S.accounts.find(z=>z.id===r.bank),cc=r.acct&&S.accounts.find(z=>z.id===r.acct);if(bk){if(typedSince(bk,r))kept.set(bk.id,bk.name);else bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}
+  if(cc){if(!r.red)kept.set(cc.id,null);else if(typedSince(cc,r))kept.set(cc.id,cc.name);else cc.balance=String(r2(num(cc.balance)+r.red))}delete S.paid[k];had=true});return had&&{kept}}
+const keptNames=kept=>[...kept.values()].filter(Boolean);
+function paySpend(x,kept){if((x.freq||'none')!=='none'||x.unlisted||!x.date||x.date>iso(today())||x.date<iso(weekStartOf(pd(S.startDate||iso(today())))))return null;const d=pd(x.date),o=occurrences(d,addD(d,1)).find(z=>z.src==='s'+x.id);if(!o)return null;applyPaid(o,false,!!kept&&kept.has(o.bank),!!kept&&kept.has(o.acct));return S.paid[o.key]}
+const spendAccts=()=>S.accounts.filter(a=>a.type==='bank'||a.type==='credit');
+const spendDef=()=>{const b=banks();return (b.find(a=>/check/i.test(a.name||''))||b[0]||{}).id||''};
+const acctLabel=a=>(a.name||(a.type==='credit'?'Credit card':'Bank account'))+(a.last4?' ...'+a.last4:'')+(a.type==='credit'?' (credit card)':'');
+const spendOpts=sel=>spendAccts().map(a=>`<option value="${esc(a.id)}" ${a.id===sel?'selected':''}>${esc(acctLabel(a))}</option>`).join('')+`<option value="" ${sel?'':'selected'}>Don't change a balance</option>`;
+/* true: the typed balance already has it. false: change the balance. null: cancelled. */
+async function askHasSpend(a,amt){const card=a.type==='credit',now=num(a.balance),after=r2(card?now+amt:now-amt);
+ const r=await dialog({title:'Does your '+(card?'card':'bank')+' balance already include this purchase?',ok:'Yes, already included',extra:[card?'No, add it':'No, subtract it'],body:`<p><b>Yes:</b> ${esc(acctLabel(a))} stays at ${money(now)}.<br><b>No:</b> it ${card?'goes up':'goes down'} to ${money(after)}.</p>`});
+ return r?r.extra!==0:null}
+async function recordSpend(v,taken){v.id=uid();let has=false;const a=S.accounts.find(z=>z.id===v.bank);
+ if(a&&a.type==='credit'&&(v.freq||'none')==='none'&&v.date<=iso(today())&&a.balAt&&a.balAt>=v.date){has=await askHasSpend(a,num(v.amount));if(has===null){toast('Nothing changed.');return false}}
+ S.spendLog.push(v);const r=paySpend(v,has?new Map([[a.id,null]]):null);if(taken&&r&&r.pend){const b=S.accounts.find(z=>z.id===r.pend);if(b){b.balance=String(r2(num(b.balance)-num(r.pendAmt)));r.bank=b.id;r.bankAmt=r.pendAmt;delete r.pend;delete r.pendAmt}}save();const bk=r&&S.accounts.find(z=>z.id===(r.bank||r.pend)),cc=r&&S.accounts.find(z=>z.id===r.acct);
+ toast(cc?(r.red?'Spending added to '+cc.name+'.':'Spending added. '+cc.name+' stays at '+money(num(cc.balance))+'.'):!bk?'Spending added.':r.pend?'Spending added. It waits on Home until you tap Cleared.':'Spending added and taken off '+bk.name+'.',undo);return true}
+/* change which account a logged purchase came out of */
+async function setSpendAcct(x,id){const a=S.accounts.find(z=>z.id===id),first=!x.bank;let has=false;
+ if(a&&(x.freq||'none')==='none'&&x.date<=iso(today())&&(first||(a.type==='credit'&&a.balAt&&a.balAt>=x.date))){has=await askHasSpend(a,num(x.amount));if(has===null)return render()}
+ const u=unSpend(x.id);x.bank=id;const kept=u?u.kept:new Map();if(has)kept.set(id,null);const r=paySpend(x,kept);
+ /* already in the bank figure: note the account without taking it out again */
+ if(has&&r&&a.type==='bank'){delete r.inBank;delete r.inAmt}
+ save()}
+async function spendDialog(){const b=banks();
+ const q=await dialog({title:'I spent money',body:`<label>Amount<input name="a" type="number" step="0.01" inputmode="decimal"></label><label>Category<select name="c">${$('#spCat').innerHTML}</select></label><label>Note<input name="n"></label><label>Date<input name="d" type="date" value="${iso(today())}"></label>${spendAccts().length?`<label>Paid from<select name="bank">${spendOpts(spendDef())}</select></label>`:''}${S.pendingOn&&b.length?'<label class="ck"><input type="checkbox" name="tk" checked> My bank has already taken it</label>':''}`});
  if(!q)return;if(!(num(q.v.a)>0))return toast('Enter an amount, so nothing changed.');const d=q.v.d||iso(today()),first=iso(weekStartOf(pd(S.startDate||iso(today()))));
  if(q.v.bank&&d<first)return toast('Pick a date from '+fmt(pd(first))+' on, so nothing changed.');
  recordSpend({date:d,amount:q.v.a,cat:q.v.c,note:q.v.n,freq:'none',bank:q.v.bank||''},q.v.tk)}
@@ -1147,6 +1166,7 @@ document.addEventListener('change',async e=>{const t=e.target;
    if(!r){render();return}
    if(r.v.mode==='all'){x[k]=v;x.chg=[]}else{const d=r.v.date||iso(today());x.chg=(x.chg||[]).filter(c=>c.date!==d);x.chg.push({date:d,amount:v})}
    save();return}
+  if(arr==='spendLog'&&k==='bank'){setSpendAcct(x,v);return}
   const redo_=arr==='spendLog'&&!x.unlisted&&unSpend(x.id);
   x[k]=v;if(redo_)paySpend(x,redo_.kept);
   if(arr==='accounts'&&k==='balance')balTyped(x);
@@ -1159,7 +1179,7 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.classList.contains('del')){const arr=b.dataset.arr,x=S[arr].find(i=>i.id===b.dataset.id);if(!x)return;
   if(await confirmBox('Delete "'+(x.name||x.label||x.date||'this item')+'"? You can undo this with the Undo button.')){const u=arr==='spendLog'&&unSpend(x.id);
-   S[arr]=S[arr].filter(i=>i.id!==x.id);save();toast(u&&u.kept.size?'Deleted. '+[...u.kept.values()].join(' and ')+' stays as you typed it.':'Deleted',undo)}}
+   S[arr]=S[arr].filter(i=>i.id!==x.id);save();toast(u&&keptNames(u.kept).length?'Deleted. '+keptNames(u.kept).join(' and ')+' stays as you typed it.':'Deleted',undo)}}
  else if(b.dataset.bill)billMenu(b.dataset.bill);
  else if(b.classList.contains('adj'))adjustWeek(b.dataset.w);
  else if(b.classList.contains('hist'))showHist(b.dataset.arr,b.dataset.id);
@@ -1303,7 +1323,8 @@ function renderMisc(){
  document.body.style.zoom=(num(S.fontScale)||100)/100;document.body.classList.toggle('bigtext',num(S.fontScale)>100);document.body.classList.toggle('hc',!!S.hc);
  $('#capGrid').innerHTML=CATS.map(c=>`<label>${c}<input class="capIn" data-c="${c}" type="number" step="1" value="${S.caps[c]||''}"></label>`).join('');
  $('#spCat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
- $('#spTable').innerHTML=S.spendLog.length?`<table><tr><th>Date</th><th class=n>Amount</th><th>Category</th><th>Repeats</th><th>Note</th><th></th></tr>`+S.spendLog.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,100).map(x=>x.unlisted?`<tr><td>${fmt(pd(x.date))}</td><td class=n>${money(num(x.amount))}</td><td>Taken from ${esc((S.accounts.find(a=>a.id===x.bank)||{}).name||'bank')}</td><td>One time</td><td>${esc(x.note||'')}</td><td>${delBtn('spendLog',x.id)}</td></tr>`:`<tr><td>${inp('spendLog',x.id,'date','date',x.date,140)}</td><td class=n>${inp('spendLog',x.id,'amount','number',x.amount,100)}</td><td>${catSel('spendLog',x.id,x.cat)}</td><td><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=freq>${[['none','One time'],['weekly','Every week'],['biweekly','Every 2 weeks'],['monthly','Monthly']].map(([v,l])=>`<option value=${v} ${(x.freq||'none')===v?'selected':''}>${l}</option>`).join('')}</select></td><td>${inp('spendLog',x.id,'note','text',x.note||'',200)}</td><td>${delBtn('spendLog',x.id)}</td></tr>`).join('')+'</table>':'<p class="muted">No spending logged yet. Use Quick add to record a purchase and it lands in its week.</p>';
+ {const e=$('#spBank'),had=e.options.length>1,v=e.value;e.innerHTML=spendOpts(had&&(!v||spendAccts().some(a=>a.id===v))?v:spendDef())}
+ $('#spTable').innerHTML=S.spendLog.length?`<table><tr><th>Date</th><th class=n>Amount</th><th>Paid from</th><th>Category</th><th>Repeats</th><th>Note</th><th></th></tr>`+S.spendLog.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,100).map(x=>x.unlisted?`<tr><td>${fmt(pd(x.date))}</td><td class=n>${money(num(x.amount))}</td><td>${esc((S.accounts.find(a=>a.id===x.bank)||{}).name||'Bank account')}</td><td>Taken from bank</td><td>One time</td><td>${esc(x.note||'')}</td><td>${delBtn('spendLog',x.id)}</td></tr>`:`<tr><td>${inp('spendLog',x.id,'date','date',x.date,140)}</td><td class=n>${inp('spendLog',x.id,'amount','number',x.amount,100)}</td><td><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=bank aria-label="Paid from">${spendOpts(x.bank||'')}</select></td><td>${catSel('spendLog',x.id,x.cat)}</td><td><select class=ed2 data-arr=spendLog data-id="${x.id}" data-k=freq>${[['none','One time'],['weekly','Every week'],['biweekly','Every 2 weeks'],['monthly','Monthly']].map(([v,l])=>`<option value=${v} ${(x.freq||'none')===v?'selected':''}>${l}</option>`).join('')}</select></td><td>${inp('spendLog',x.id,'note','text',x.note||'',200)}</td><td>${delBtn('spendLog',x.id)}</td></tr>`).join('')+'</table>':'<p class="muted">No spending logged yet. Use Quick add to record a purchase and it lands in its week.</p>';
  $('#pdfBtn').style.display=window.api&&window.api.savePdf?'':'none'}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
  if(a==='plan')planner(0,'aval');else if(a==='updbal')updateBalances(b.dataset.t);else if(a==='recon')matchBank();else if(a==='spent')spendDialog();else if(a==='checkin')paydayCheck(iso(weekStartOf(today())));else if(a==='unskip'){delete (S.skipped||{})[b.dataset.k];save();toast('Bill put back.',undo)}else if(a==='whatif')whatIf();else if(a==='sink')sinking();else if(a==='unmark'){if(await confirmBox('Unmark this payment and restore balances?'))togglePaid(b.dataset.key,false)}else if(a==='qa')quickAdd(b.dataset.d);else if(a==='vaed')editVA(b.dataset.k);else if(a==='vaask')vaAsk(b.dataset.k)});
@@ -1320,7 +1341,7 @@ $('#mgAll').onclick=()=>{document.querySelectorAll('#manage details.sd').forEach
 
 $('#pasteBtn').onclick=pasteRows;$('#copyBtn').onclick=copyMonth;$('#raiseBtn').onclick=raise;$('#wizBtn').onclick=wizard;$('#bulkBtn').onclick=bulkEdit;
 $('#pdfBtn').onclick=async()=>{if(window.api&&window.api.savePdf){const r=await window.api.savePdf();if(r)toast('Saved PDF')}};
-$('#addSp').onclick=()=>{const f=$('#spForm'),g=n=>f.querySelector('[name='+n+']');const v={date:g('date').value||iso(today()),amount:g('amount').value,cat:g('cat').value,note:g('note').value,freq:g('freq').value};if(!num(v.amount))return toast('Enter an amount');g('amount').value='';g('note').value='';recordSpend(v)};
+$('#addSp').onclick=async()=>{const f=$('#spForm'),g=n=>f.querySelector('[name='+n+']');const v={date:g('date').value||iso(today()),amount:g('amount').value,cat:g('cat').value,note:g('note').value,freq:g('freq').value,bank:g('bank').value};if(!num(v.amount))return toast('Enter an amount');if(await recordSpend(v)){g('amount').value='';g('note').value=''}};
 function gsRun(go){const q=$('#gs').value.trim().toLowerCase();document.querySelectorAll('#manage .hl').forEach(x=>x.classList.remove('hl'));if(!q)return 0;
  const rows=[...document.querySelectorAll('#manage tr')].filter(tr=>{const n=tr.querySelector('input[data-k=name]');return n&&n.value.toLowerCase().includes(q)});
  rows.forEach(r=>{r.classList.add('hl');const d=r.closest('details');if(d&&!d.open)d.open=true});
