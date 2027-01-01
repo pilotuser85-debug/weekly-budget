@@ -598,15 +598,27 @@ async function askInBal(list,subNow){const L=list.filter(typedToday);if(!L.lengt
  const result=banks.map(a=>{const now=num(a.balance),after=r2(now-sum(L.filter(o=>o.bank===a.id)));return `<p><b>Yes:</b> ${name(a)} stays at ${money(now)}.<br><b>No:</b> ${pend?`it is held as pending until it clears.`:`${name(a)} goes down to ${money(after)}.`}</p>`}).join('');
  const r=await dialog({title:many?'Has your bank already taken these?':'Has your bank already taken this?',ok:'Yes, already taken',extra:[pend?'No, still pending':'No, subtract it now'],body:`<p>${L.length>3?L.length+' payments, '+money(sum(L)):L.map(o=>esc(o.name)+' <b>'+money(o.amt)+'</b>').join('<br>')}</p>${result}`});
  return r?r.extra!==0:null}
-function applyPaid(o,auto,inBal){
+/* how much a payment lowers a card or loan: the payment less that period's interest */
+const payDown=(a,bal,amt)=>{const i=num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;return Math.min(bal,amt-i)};
+/* A card or loan balance typed today may already include the payment being ticked, so ask.
+   Returns the keys that are already included, or null if cancelled. */
+async function askInCard(list){const day=iso(today()),groups=new Map();
+ list.forEach(o=>{const a=o.acct&&o.kind!=='charge'&&S.accounts.find(x=>x.id===o.acct&&x.type!=='bank');if(a&&a.balAt===day&&iso(o.d)>=day){if(!groups.has(a))groups.set(a,[]);groups.get(a).push(o)}});
+ const inc=new Set();
+ for(const [a,L] of groups){const kind=a.type==='loan'?'loan':'card',name=esc((a.name||(kind==='loan'?'Loan':'Card'))+(a.last4?' '+a.last4:'')),now=num(a.balance);
+  const after=L.reduce((b,o)=>r2(b-payDown(a,b,o.amt)),now);
+  const r=await dialog({title:'Does your '+kind+' balance already include '+(L.length>1?'these payments?':'this payment?'),ok:'Yes, already included',extra:['No, subtract it now'],body:`<p>${L.map(o=>esc(o.name)+' <b>'+money(o.amt)+'</b>').join('<br>')}</p><p><b>Yes:</b> ${name} stays at ${money(now)}.<br><b>No:</b> ${name} goes down to ${money(after)}.</p>`});
+  if(!r)return null;if(r.extra!==0)L.forEach(o=>inc.add(o.key))}
+ return inc}
+function applyPaid(o,auto,inBal,inCard){
  const rec={d:iso(today()),amt:o.amt,name:o.name,due:iso(o.d)};if(auto)rec.auto=true;
  const a=o.acct?S.accounts.find(x=>x.id===o.acct):null;
  /* a card or loan balance entered after the due date already includes that payment */
- const since=a&&(a.balAt||S.trackFrom),counted=!!since&&o.kind!=='charge'&&(iso(o.d)<since||(!!inBal&&a.balAt===iso(today())));
+ const since=a&&(a.balAt||S.trackFrom),counted=o.kind!=='charge'&&!!a&&(!!inCard||(!!since&&iso(o.d)<since));
  if(counted){rec.red=0;rec.acct=a.id}
  else if(a){const bal=num(a.balance);
   if(o.kind==='charge'){a.balance=String(r2(bal+o.amt));rec.red=-o.amt;rec.acct=a.id}
-  else{const i=num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;const red=Math.min(bal,o.amt-i);a.balance=String(r2(bal-red));rec.red=r2(red);rec.acct=a.id;if(a.type==='loan'&&num(a.balance)<=0.005)a.paidOff=iso(o.d)}}
+  else{const red=payDown(a,bal,o.amt);a.balance=String(r2(bal-red));rec.red=r2(red);rec.acct=a.id;if(a.type==='loan'&&num(a.balance)<=0.005)a.paidOff=iso(o.d)}}
  if(o.bank&&o.kind!=='charge'&&o.kind!=='goal'){const bk=S.accounts.find(x=>x.id===o.bank&&x.type==='bank');if(bk){if(inBal){rec.inBank=bk.id;rec.inAmt=o.amt}else if(S.pendingOn){rec.pend=bk.id;rec.pendAmt=o.amt}else{bk.balance=String(r2(num(bk.balance)-o.amt));rec.bank=bk.id;rec.bankAmt=o.amt}}}
  if(o.adj||(S.okAmt||{})[o.key])rec.conf=1;
  S.paid[o.key]=rec;
@@ -615,11 +627,11 @@ async function confPaid(key){
  const r=S.paid[key];if(!r)return;
  const res=await dialog({title:'Confirm amount paid',body:`<p>${esc(r.name||payName(key))}${r.due?' <span class="muted">due '+esc(r.due)+'</span>':''}</p><label>Amount actually paid<input name="a" type="number" step="0.01" value="${num(r.amt)}"></label><p class="note">If the real amount was different, enter it here. Your balances are corrected. After you confirm, this button goes away.</p>`,ok:'Confirm'});
  if(!res)return;const v=res.v.a===''?num(r.amt):r2(num(res.v.a)),old=num(r.amt),d0=r.d,base=OCC[key];
- if(v!==old){if(base){const ib=!!r.inBank;togglePaid(key,false);S.amtOv[key]=v;applyPaid(Object.assign({},base,{amt:v}),false,ib);if(S.paid[key]&&d0)S.paid[key].d=d0}else{r.amt=v}}
+ if(v!==old){if(base){const ib=!!r.inBank,ic=!!r.acct&&r.red===0;togglePaid(key,false);S.amtOv[key]=v;applyPaid(Object.assign({},base,{amt:v}),false,ib,ic);if(S.paid[key]&&d0)S.paid[key].d=d0}else{r.amt=v}}
  if(S.paid[key])S.paid[key].conf=1;save();toast(v!==old?'Amount confirmed and corrected.':'Amount confirmed.',undo)}
-function togglePaid(key,on,inBal){
+function togglePaid(key,on,inBal,inCard){
  const o=OCC[key];
- if(on){if(!o)return;applyPaid(o,false,inBal)}
+ if(on){if(!o)return;applyPaid(o,false,inBal,inCard)}
  else{const r=S.paid[key];if(r){if(r.acct){const a=S.accounts.find(x=>x.id===r.acct);if(a){a.balance=String(r2(num(a.balance)+r.red));if(a.paidOff&&num(a.balance)>0.005)delete a.paidOff}}
   if(r.bank){const bk=S.accounts.find(x=>x.id===r.bank);if(bk)bk.balance=String(r2(num(bk.balance)+num(r.bankAmt)))}}delete S.paid[key]}
  save();
@@ -671,7 +683,8 @@ async function paydayCheck(wi){
  S.weekPay[wi]=String(amt);
  const took=list.filter((b,i)=>v['o'+i]).map(b=>!b.bank&&a?Object.assign({},b,{bank:a.id}):b);
  const ib=bal===null?await askInBal(took,true):false;if(ib===null)return;
- took.forEach(b=>{applyPaid(b,false,ib&&typedToday(b));
+ const ic=await askInCard(took);if(!ic)return;
+ took.forEach(b=>{applyPaid(b,false,ib&&typedToday(b),ic.has(b.key));
   const rec=S.paid[b.key],bk=rec&&rec.pend&&S.accounts.find(x=>x.id===rec.pend);if(bk){bk.balance=String(r2(num(bk.balance)-num(rec.pendAmt)));rec.bank=bk.id;rec.bankAmt=rec.pendAmt;delete rec.pend;delete rec.pendAmt}});
  clearWaiting(v);
  if(a&&bal!==null){S.recon.push({id:uid(),d:iso(today()),bank:a.id,old:num(a.balance),nv:bal});a.balance=String(bal);balTyped(a);if(bal>num(a.startBal))a.startBal=a.balance;S.matchBank=a.id}
@@ -911,7 +924,8 @@ async function markPaid(key,on){
    if(r.v.b){it.bank=r.v.b;o.bank=r.v.b}else it.noBank=true}
  }
  let inBal=false;if(on&&o){inBal=await askInBal([o]);if(inBal===null)return false}
- togglePaid(key,on,inBal);return true}
+ let inc=null;if(on&&o){inc=await askInCard([o]);if(!inc)return false}
+ togglePaid(key,on,inBal,!!inc&&inc.has(o.key));return true}
 /* Turn off "keep balance until cleared" and deal with the payments already waiting */
 async function stopPending(){
  const L=Object.entries(S.paid).filter(([,r])=>r.pend);
@@ -1439,7 +1453,7 @@ function renderMore(){
  if(iss.length)h+=`<details class="hd"><summary>Things to check (${iss.length})</summary><ul>${iss.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></details>`;
  $('#home').insertAdjacentHTML('beforeend',h)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
- if(a==='seeweek'){goToday(false);showSec('weeks')}else if(a==='jobfrom')setJobFrom();else if(a==='tracker')openTracker();else if(a==='depc')depositCheck(b.dataset.w,b.dataset.k,+b.dataset.a);else if(a==='go')showSec('manage');else if(a==='exed')editExtra(b.dataset.k);else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='okamt'){S.okAmt[b.dataset.k]=1;save();toast('Amount confirmed.',undo)}else if(a==='okpaid'){const r=S.paid[b.dataset.k];if(r){r.conf=1;save();toast('Amount confirmed.',undo)}}else if(a==='balpage')showSec('bal');else if(a==='ownstart'){if(await confirmBox('Remove the sample data and start with your own?','Start')){S=normalize({});initForms();goToday(false);save();showSec('home');wizard()}}else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(async ok=>{if(!ok)return;const ib=await askInBal(ks);if(ib===null)return;ks.forEach(o=>applyPaid(o,false,ib&&typedToday(o)));save();toast(ks.length+' marked paid',undo)})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
+ if(a==='seeweek'){goToday(false);showSec('weeks')}else if(a==='jobfrom')setJobFrom();else if(a==='tracker')openTracker();else if(a==='depc')depositCheck(b.dataset.w,b.dataset.k,+b.dataset.a);else if(a==='go')showSec('manage');else if(a==='exed')editExtra(b.dataset.k);else if(a==='det')cardDetails(b.dataset.id);else if(a==='conf')adjOcc(b.dataset.k);else if(a==='okamt'){S.okAmt[b.dataset.k]=1;save();toast('Amount confirmed.',undo)}else if(a==='okpaid'){const r=S.paid[b.dataset.k];if(r){r.conf=1;save();toast('Amount confirmed.',undo)}}else if(a==='balpage')showSec('bal');else if(a==='ownstart'){if(await confirmBox('Remove the sample data and start with your own?','Start')){S=normalize({});initForms();goToday(false);save();showSec('home');wizard()}}else if(a==='confp')confPaid(b.dataset.k);else if(a==='acct')goAcct(b.dataset.id);else if(a==='payall'){const t0=today();const ks=Object.values(OCC).filter(o=>!S.paid[o.key]&&!o.noncash&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&o.d<=t0&&(!S.trackFrom||o.d>=pd(S.trackFrom))&&!(o.item&&o.item.varies));if(!ks.length)return;confirmBox('Mark '+ks.length+' bill(s) as paid?','Mark paid').then(async ok=>{if(!ok)return;const ib=await askInBal(ks);if(ib===null)return;const ic=await askInCard(ks);if(!ic)return;ks.forEach(o=>applyPaid(o,false,ib&&typedToday(o),ic.has(o.key)));save();toast(ks.length+' marked paid',undo)})}else if(a==='sugmove'){S.moved[b.dataset.k]=b.dataset.d;save();toast('Bill moved to '+fmt(pd(b.dataset.d)),undo)}else if(a==='dep')confirmDeposit(b.dataset.w);
  else if(a==='stoppend')stopPending();else if(a==='clear'){const r=S.paid[b.dataset.key];const bk=r&&S.accounts.find(x=>x.id===r.pend);if(r&&bk){bk.balance=String(r2(num(bk.balance)-num(r.pendAmt)));r.bank=bk.id;r.bankAmt=num(r.pendAmt);delete r.pend;delete r.pendAmt;save()}}
  else if(a==='bknow'&&!window.api)$('#exp').click();else if(a==='bknow')api.backupNow().then(()=>{window.bkAge=0;render();toast('Backup saved')})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(b){Object.assign(S,PRESETS[+b.dataset.preset]);initForms();save()}
@@ -1742,7 +1756,7 @@ function phoneBackup(force){try{if(!(window.AndroidBridge&&AndroidBridge.autoBac
 function pushWidget(){try{if(!(window.AndroidBridge&&AndroidBridge.setWidget)||locked)return;const t=today(),cw=W.find(w=>w.wi===iso(weekStartOf(t)));
  const l=occurrences(t,addD(t,21)).filter(o=>!S.paid[o.key]&&o.kind!=='goal'&&o.kind!=='charge'&&!o.nodate&&!o.noncash).slice(0,3).map(o=>({n:o.name,a:money(o.amt),d:fmt(o.d)}));
  AndroidBridge.setWidget(JSON.stringify({wk:cw?'Week of '+fmt(cw.start):'This week',rem:cw?money(cw.rem):'',neg:cw?cw.rem<0:false,bills:l}))}catch(e){}}
-async function applyPendingPaid(){try{if(!(window.AndroidBridge&&AndroidBridge.takePaid))return;const ks=JSON.parse(AndroidBridge.takePaid()||'[]');if(!ks.length)return;const t=today();occurrences(addD(t,-5),addD(t,40)).forEach(o=>{OCC[o.key]=o});const L=ks.map(k=>OCC[k]).filter(o=>o&&!S.paid[o.key]);const ib=await askInBal(L);if(ib===null)return;let n=0;L.forEach(o=>{if(!S.paid[o.key]){applyPaid(o,false,ib&&typedToday(o));n++}});if(n){save();toast(n+' bill'+(n>1?'s':'')+' marked paid from the notification.')}}catch(e){}}
+async function applyPendingPaid(){try{if(!(window.AndroidBridge&&AndroidBridge.takePaid))return;const ks=JSON.parse(AndroidBridge.takePaid()||'[]');if(!ks.length)return;const t=today();occurrences(addD(t,-5),addD(t,40)).forEach(o=>{OCC[o.key]=o});const L=ks.map(k=>OCC[k]).filter(o=>o&&!S.paid[o.key]);const ib=await askInBal(L);if(ib===null)return;const ic=await askInCard(L);if(!ic)return;let n=0;L.forEach(o=>{if(!S.paid[o.key]){applyPaid(o,false,ib&&typedToday(o),ic.has(o.key));n++}});if(n){save();toast(n+' bill'+(n>1?'s':'')+' marked paid from the notification.')}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')applyPendingPaid()});
 /* Pay Tracker link: pulls each week's net pay from the Pay Tracker app and fills in that week's pay. A pay amount you typed in yourself is never overwritten. */
 async function readTrackerPay(){try{if(window.api&&api.trackerPay)return await api.trackerPay()||'';if(window.AndroidBridge&&AndroidBridge.trackerPay)return AndroidBridge.trackerPay()||''}catch(e){}return ''}
