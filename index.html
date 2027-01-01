@@ -376,7 +376,7 @@ const CATS=['Housing','Utilities','Bill','Insurance','Vehicle','Food','Debt','Su
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const def={edited:'',payDow:'',homeStart:'',homeDays:7,log:[],tourDone:false,lastBackup:'',lastCat:'',lastBank:'',setOpen:{},cur:'$',cents:true,font:'default',radius:12,borderW:1,shadow:false,density:'comfortable',cols:4,posColor:'',negColor:'',cardText:'',showCat:true,showCarried:true,hidePaid:false,title:'Weekly Budget',dateFmt:'us',pendingOn:false,payMode:'',wizDone:false,nw:[],recon:[],vaRule:'prior',remindDays:5,notify:true,trackFrom:'',lastNotify:'',lockMin:10,view:'weeks',payFreq:'weekly',payFirst:'',splitMonth:'start',spendLog:[],caps:{},fontScale:100,hc:false,accounts:[],bills:[],goals:[],extra:[],extraPay:[],amtOv:{},payChanges:[],weekPay:{},anchors:{},end:{},lp:{},paid:{},moved:{},pay:0,va:0,weekStart:1,start:'',startDate:'2026-12-01',low:100,auto:false,autoSince:'',theme:'light',cardW:260,cardColor:'#ffffff',alpha:100,accent:'#1f6f5c',bg:'#f4f2ee',year:2027,month:0,bSearch:'',bCat:'',bSort:'date'};
 const uid=()=>Math.random().toString(36).slice(2,10);
-function normalize(o){const s=Object.assign({},JSON.parse(JSON.stringify(def)),o||{});if(s.startDate==='2027-01-01')s.startDate='2026-12-01';if(typeof s.simple!=='boolean')s.simple=!(o&&((o.accounts||[]).length||(o.bills||[]).length||o.wizDone));['accounts','bills','goals','extra','payChanges','extraPay','spendLog','recon','log','deps'].forEach(k=>{s[k]=s[k]||[];s[k].forEach(x=>{if(!x.id)x.id=uid()})});s.bills.forEach(b=>{if(!b.cat)b.cat='Other'});['weekPay','anchors','end','lp','paid','moved','amtOv','okAmt','caps','setOpen','vaOv','vaIn'].forEach(k=>s[k]=s[k]||{});if(!s.trackFrom){const t=new Date();s.trackFrom=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}return s}
+function normalize(o){const s=Object.assign({},JSON.parse(JSON.stringify(def)),o||{});if(typeof s.simple!=='boolean')s.simple=!(o&&((o.accounts||[]).length||(o.bills||[]).length||o.wizDone));['accounts','bills','goals','extra','payChanges','extraPay','spendLog','recon','log','deps'].forEach(k=>{s[k]=s[k]||[];s[k].forEach(x=>{if(!x.id)x.id=uid()})});s.bills.forEach(b=>{if(!b.cat)b.cat='Other'});['weekPay','anchors','end','lp','paid','moved','amtOv','okAmt','caps','setOpen','vaOv','vaIn'].forEach(k=>s[k]=s[k]||{});if(!s.trackFrom){const t=new Date();s.trackFrom=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}return s}
 let S=normalize({});
 const lock={key:null,salt:null};let locked=false,pq=Promise.resolve(),undoSt=[],redoSt=[],lastSnap='',lastT=0;
 const b64=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
@@ -394,7 +394,11 @@ function logChange(prevText){try{const o=JSON.parse(prevText),m=[];for(const k o
  if(!m.length)return;const msg=m.join('; '),l=S.log[S.log.length-1],n=Date.now();if(l&&l.m===msg&&n-l.t<8000)l.t=n;else{S.log.push({t:n,m:msg});if(S.log.length>80)S.log.shift()}}catch(e){}}
 const VIEWKEYS=['year','month','view','bSearch','bCat','bSort','setOpen','edited','hm2'];
 const dataOf=t=>{try{const o=JSON.parse(t);VIEWKEYS.forEach(k=>delete o[k]);return JSON.stringify(o)}catch(e){return t}};
-function save(){if(dataOf(JSON.stringify(S))!==dataOf(lastSnap)){logChange(lastSnap);S.edited=new Date().toISOString();const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now}lastSnap=JSON.stringify(S);persist();render();schedSync();schedRem()}
+/* note the day each card or loan balance was typed, whichever screen it was typed on */
+function stampBalances(prevText){try{const o=JSON.parse(prevText),old=new Map((o.accounts||[]).map(a=>[a.id,a]));
+ const moved=id=>JSON.stringify(Object.entries(o.paid||{}).filter(([k,r])=>r.acct===id))!==JSON.stringify(Object.entries(S.paid).filter(([k,r])=>r.acct===id));
+ S.accounts.forEach(a=>{if(a.type==='bank')return;const p=old.get(a.id);if(!p||(num(p.balance)!==num(a.balance)&&!moved(a.id)))a.balAt=iso(today())})}catch(e){}}
+function save(){if(dataOf(JSON.stringify(S))!==dataOf(lastSnap)){stampBalances(lastSnap);logChange(lastSnap);S.edited=new Date().toISOString();const now=Date.now();if(now-lastT>1200){undoSt.push(lastSnap);if(undoSt.length>40)undoSt.shift();redoSt=[]}lastT=now}lastSnap=JSON.stringify(S);persist();render();schedSync();schedRem()}
 function restoreSnap(t){const keep={};VIEWKEYS.forEach(k=>{if(k!=='edited'&&S[k]!==undefined)keep[k]=S[k]});S=Object.assign(normalize(JSON.parse(t)),keep);lastSnap=JSON.stringify(S);lastT=0;initForms();persist();render()}
 function undo(){if(!undoSt.length)return;redoSt.push(JSON.stringify(S));restoreSnap(undoSt.pop())}
 function redo(){if(!redoSt.length)return;undoSt.push(JSON.stringify(S));restoreSnap(redoSt.pop())}
@@ -597,7 +601,10 @@ async function askInBal(list,subNow){const L=list.filter(typedToday);if(!L.lengt
 function applyPaid(o,auto,inBal){
  const rec={d:iso(today()),amt:o.amt,name:o.name,due:iso(o.d)};if(auto)rec.auto=true;
  const a=o.acct?S.accounts.find(x=>x.id===o.acct):null;
- if(a){const bal=num(a.balance);
+ /* a card or loan balance entered after the due date already includes that payment */
+ const since=a&&(a.balAt||S.trackFrom),counted=!!since&&o.kind!=='charge'&&(iso(o.d)<since||(!!inBal&&a.balAt===iso(today())));
+ if(counted){rec.red=0;rec.acct=a.id}
+ else if(a){const bal=num(a.balance);
   if(o.kind==='charge'){a.balance=String(r2(bal+o.amt));rec.red=-o.amt;rec.acct=a.id}
   else{const i=num(a.apr)?bal*num(a.apr)/1200*(a.freq==='weekly'?12/52:a.freq==='biweekly'?12/26:1):0;const red=Math.min(bal,o.amt-i);a.balance=String(r2(bal-red));rec.red=r2(red);rec.acct=a.id;if(a.type==='loan'&&num(a.balance)<=0.005)a.paidOff=iso(o.d)}}
  if(o.bank&&o.kind!=='charge'&&o.kind!=='goal'){const bk=S.accounts.find(x=>x.id===o.bank&&x.type==='bank');if(bk){if(inBal){rec.inBank=bk.id;rec.inAmt=o.amt}else if(S.pendingOn){rec.pend=bk.id;rec.pendAmt=o.amt}else{bk.balance=String(r2(num(bk.balance)-o.amt));rec.bank=bk.id;rec.bankAmt=o.amt}}}
