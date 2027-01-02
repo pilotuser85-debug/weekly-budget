@@ -184,6 +184,35 @@ with sync_playwright() as p:
     J(pg,"()=>{S=normalize({});initForms();save();S.edited='2027-01-01T11:00:00.000Z';syncNow(false)}");pg.wait_for_selector('.ov',timeout=20000)
     check('cleared device asks before erasing the sync file',J(pg,"()=>window.W_"),1)
     press(pg,'.ov [data-ok]');pg.wait_for_timeout(1500);check('and can bring everything back',J(pg,"()=>S.accounts.length"),4);ctx.close()
+    ctx,pg=fresh(b,360)
+    J(pg,"""()=>{S.accounts.push({id:'m',type:'loan',name:'Home Mortgage',balance:'447504.87',orig:'450000',apr:'6.375',payment:'3066.66',escrow:'259.25',firstPay:'2026-09-01',endDate:'2056-08-01',freq:'monthly',dueDay:'1',bank:'chk',chg:[{date:'2027-01-01',amount:'3116.66'}]},
+      {id:'z',type:'loan',name:'Zero',balance:'900',apr:'0',payment:'100',freq:'monthly',dueDay:'20',bank:'chk'},{id:'n',type:'loan',name:'Blank',balance:'800',apr:'',payment:'100',freq:'monthly',dueDay:'21',bank:'chk'},
+      {id:'w',type:'loan',name:'Biweekly',balance:'5000',apr:'5',payment:'100',freq:'biweekly',firstPay:'2026-12-04',bank:'chk'});S.bills.push({id:'pw',name:'Power',amount:'80',date:'2027-01-02',freq:'monthly',cat:'Other',bank:'chk',varies:true},{id:'wa',name:'Water',amount:'40',date:'2027-01-03',freq:'monthly',cat:'Other',bank:'chk',varies:true});save()}""")
+    check('planner uses the payment in force today',J(pg,"()=>{const a=T.acct('m'),x=payoffOrder().aval.fin.find(d=>d.id==='m');return [toLoanNow(a),x.pay,payoff(a).txt]}"),[2857.41,3116.66,'Aug 2056'])
+    J(pg,"()=>showSec('debt')")
+    check('only a blank rate counts as missing',J(pg,"()=>[[...document.querySelectorAll('.mrate')].map(x=>x.dataset.id),document.querySelector('#debt').innerHTML.split('Enter the APR on').length-1]"),[['n'],0])
+    J(pg,"()=>{document.querySelector('[data-t=\"Missing rates\"]').open=true}");pg.fill('.mrate','0');press(pg,'#debt [data-act=saverates]')
+    check('a 0 rate can be saved from the missing list',J(pg,"()=>[T.acct('n').apr,document.querySelectorAll('.mrate').length]"),['0',0])
+    J(pg,"()=>{S.loanHist=[{id:'h1',loan:'w',date:'2027-01-01',amt:100,int:10,esc:0}];S.paid['aw|2027-01-01']={d:'2027-01-01',amt:100,red:90,acct:'w',due:'2027-01-01'};S.paid['aw|2027-01-15']={d:'2027-01-01',amt:100,red:90,int:9,esc:0,acct:'w',due:'2027-01-15'};save()}")
+    check('every-2-weeks loans keep both payments in a month',J(pg,"()=>loanMonths(T.acct('w'),'2027').map(m=>m.amt)"),[100,100])
+    check('only loans with payments get a drop-down',J(pg,"()=>[...document.querySelectorAll('.ieL')].map(x=>x.dataset.loan)"),['w'])
+    J(pg,"()=>{payEntry({loan:'m',date:'2026-10-01',amt:'3116.66',int:'2387.35',esc:'259.25',bal:'448929.82',apr:'7'},'statement')}");press(pg,'.ov [data-ok]')
+    check('an older statement leaves balance and rate alone',J(pg,"()=>[T.acct('m').balance,T.acct('m').apr,S.loanHist.filter(h=>h.loan==='m').length]"),['447504.87','6.375',1])
+    clear(pg);J(pg,"()=>showSec('home')")
+    n=J(pg,"()=>okList.filter(needsOk).length")
+    press(pg,'#home [data-act=okall]');press(pg,'.ov [data-ok]')
+    check('confirm all answers every amount question',[n>1,J(pg,"()=>document.querySelectorAll('#home [data-act=okamt],#home [data-act=okpaid]').length")],[True,0])
+    check('net is also shown without the mortgage',J(pg,"()=>document.querySelector('#home').textContent.includes('Without mortgage')"),True)
+    J(pg,"()=>showSec('overview')")
+    check('year page has no repeated chart, categories or debt table',J(pg,"()=>{const t=document.querySelector('#overview').textContent;return [/Balance by week|Spending by category|Interest left/.test(t),t.includes('Without mortgage')]}"),[False,True])
+    check('the year by category is on Insights',J(pg,"()=>document.querySelectorAll('#ins details.yc table').length"),1)
+    split=[]
+    for sid in ('home','overview','bal','debt'):
+        J(pg,f"()=>{{showSec('{sid}');document.querySelectorAll('#{sid} details').forEach(d=>d.open=true)}}")
+        split+=J(pg,f"()=>[...document.querySelectorAll('#{sid} .tile .v')].filter(e=>e.offsetParent&&e.getClientRects().length&&e.offsetHeight>parseFloat(getComputedStyle(e).fontSize)*1.9).map(e=>e.textContent+' {sid} '+e.offsetHeight+' '+getComputedStyle(e).fontSize+' '+e.closest('.tile').offsetWidth+' '+getComputedStyle(e).lineHeight)")
+        if J(pg,"()=>document.documentElement.scrollWidth-innerWidth")>1: split.append(sid+' too wide')
+    check('large totals stay on one line on a small phone',split,[]);ctx.close()
+
     b.close()
 
 check('no page errors',errors,[])
