@@ -213,6 +213,30 @@ with sync_playwright() as p:
         if J(pg,"()=>document.documentElement.scrollWidth-innerWidth")>1: split.append(sid+' too wide')
     check('large totals stay on one line on a small phone',split,[]);ctx.close()
 
+    ctx,pg=fresh(b,380);J(pg,"()=>showSec('overview')")
+    got="()=>[...document.querySelectorAll('#ovBody .tile')].find(t=>t.textContent.startsWith('Received')).querySelector('.v').textContent"
+    check('nothing is received before a paycheck is confirmed',J(pg,got),'$0.00')
+    J(pg,"()=>{const w=T.wk();(S.depDone=S.depDone||{})[w.wi]=true;S.weekPay[w.wi]='850';save();showSec('overview')}")
+    check('a confirmed paycheck shows as received',J(pg,got),'$850.00')
+    check('the year page says it is a forecast',J(pg,"()=>{const t=document.querySelector('#ovBody').textContent;return [t.includes('Expected income'),t.includes('forecast'),document.documentElement.scrollWidth-innerWidth<=1]}"),[True,True,True]);ctx.close()
+
+    ctx,pg=fresh(b,360)
+    J(pg,"""()=>{for(let i=0;i<9;i++)S.paid['x'+i+'|2027-01-01']={d:'2027-01-01',amt:10+i,name:'Paid '+i};
+      S.bills.push({id:'near',name:'Near',amount:'20',date:'2027-01-05',freq:'once',cat:'Other',bank:'chk',varies:true},{id:'far',name:'Far',amount:'30',date:'2027-01-20',freq:'once',cat:'Other',bank:'chk',varies:true},{id:'big',name:'Big',amount:'9000',date:'2027-02-10',freq:'once',cat:'Other',bank:'chk'});save();showSec('home')}""")
+    check('amounts are only asked about a week ahead',J(pg,"()=>[...document.querySelectorAll('#home [data-act=okamt]')].map(b=>b.dataset.k.split('|')[0]).filter(k=>k==='bnear'||k==='bfar')"),['bnear'])
+    J(pg,"()=>{showSec('ins');document.querySelector('#ins details.hd').open=true}")
+    vis="()=>[...document.querySelectorAll('#phT .phr')].filter(r=>r.offsetParent).length"
+    n=J(pg,"()=>document.querySelectorAll('#phT .phr').length")
+    check('the phone shows the last five payments',[n>5,J(pg,vis)],[True,5])
+    pg.fill('#phq','paid 8');check('search finds older payments',J(pg,vis),1);pg.fill('#phq','')
+    press(pg,'#ins .phall');check('show all lists every payment',J(pg,vis),n)
+    J(pg,"()=>{showSec('debt');document.querySelectorAll('#debt details').forEach(d=>d.open=true)}")
+    row="()=>{const r=document.querySelector('.po tr:not(.hd)');return [r.offsetHeight<75,[...r.children].filter(c=>c.offsetParent).length,document.documentElement.scrollWidth-innerWidth<=1]}"
+    check('payoff order is compact on the phone',J(pg,row),[True,5,True])
+    press(pg,'.po tr:not(.hd)');check('tapping a debt shows payment and interest',J(pg,row)[1],7)
+    J(pg,"()=>showSec('overview')")
+    check('months that come up short are marked',J(pg,"()=>{const r=[...document.querySelectorAll('#ovBody tr')].find(r=>r.cells[0].textContent.startsWith('Feb'));return [!!r.querySelector('.tg.sh'),!!document.querySelector('#ovBody .shortnote'),document.documentElement.scrollWidth-innerWidth<=1]}"),[True,True,True]);ctx.close()
+
     b.close()
 
 check('no page errors',errors,[])
